@@ -176,7 +176,9 @@ android {
                 "**/libswresample.so",
                 "**/libswresample_neon.so",
                 "**/libswscale.so",
-                "**/libswscale_neon.so"
+                "**/libswscale_neon.so",
+                "**/libonnxruntime.so",
+                "**/libonnxruntime4j_jni.so"
             )
         }
         resources {
