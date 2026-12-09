@@ -2,9 +2,12 @@ package pushkar.chorus.music.localmedia
 
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,12 +68,173 @@ data class LocalSongScanSummary(
     val removedSongs: Int,
 )
 
+data class LocalSongUploadSummary(
+    val addedSongs: Int,
+    val skippedSongs: Int,
+)
+
 class LocalSongScanner
 @Inject
 constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
 ) {
+    suspend fun importPickedUris(uris: List<Uri>): LocalSongUploadSummary = withContext(Dispatchers.IO) {
+        if (uris.isEmpty()) return@withContext LocalSongUploadSummary(0, 0)
+        val unknownArtist = context.getString(R.string.unknown_artist)
+        val unknownTitle = context.getString(R.string.unknown)
+        val tracks = mutableListOf<LocalTrackRecord>()
+        var skipped = 0
+
+        uris.distinct().forEach { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            val track = readPickedTrack(uri, unknownArtist, unknownTitle)
+            if (track != null) {
+                tracks += track
+            } else {
+                skipped += 1
+            }
+        }
+
+        if (tracks.isEmpty()) {
+            return@withContext LocalSongUploadSummary(addedSongs = 0, skippedSongs = skipped)
+        }
+
+        val artists = tracks.flatMap(LocalTrackRecord::artists).distinctBy(LocalArtistRecord::id)
+        val albums = tracks
+            .filter { !it.albumId.isNullOrBlank() && !it.albumName.isNullOrBlank() }
+            .groupBy { it.albumId!! }
+            .map { (albumId, albumTracks) ->
+                LocalAlbumRecord(
+                    id = albumId,
+                    title = albumTracks.first().albumName.orEmpty(),
+                    year = albumTracks.mapNotNull(LocalTrackRecord::year).maxOrNull(),
+                    thumbnailUrl = albumTracks.mapNotNull(LocalTrackRecord::thumbnailUrl).firstOrNull(),
+                    songCount = albumTracks.size,
+                    duration = albumTracks.sumOf(LocalTrackRecord::durationSeconds),
+                    artistIds = albumTracks.flatMap { track -> track.artists.map(LocalArtistRecord::id) }.distinct(),
+                )
+            }
+        val snapshot = LocalScanSnapshot(tracks = tracks, artists = artists, albums = albums)
+
+        database.withTransaction {
+            val scannedIds = snapshot.tracks.map(LocalTrackRecord::id)
+            val existingSongs = loadSongs(scannedIds)
+            val existingArtists = loadArtists(snapshot.artists.map(LocalArtistRecord::id))
+            val existingAlbums = loadAlbums(snapshot.albums.map(LocalAlbumRecord::id))
+            upsertLocalSnapshot(snapshot, existingSongs, existingArtists, existingAlbums)
+            pruneLocalAlbums()
+            pruneLocalArtists()
+            pruneFormats()
+            prunePlayCounts()
+        }
+
+        LocalSongUploadSummary(addedSongs = tracks.size, skippedSongs = skipped)
+    }
+
+    private fun readPickedTrack(
+        uri: Uri,
+        unknownArtist: String,
+        unknownTitle: String,
+    ): LocalTrackRecord? {
+        var displayName: String? = null
+        var sizeBytes = 0L
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                        displayName = cursor.getString(nameIdx)
+                    }
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                        sizeBytes = cursor.getLong(sizeIdx).coerceAtLeast(0L)
+                    }
+                }
+            }
+        }
+
+        val mimeType = context.contentResolver.getType(uri)?.takeIf(String::isNotBlank) ?: "audio/*"
+        if (!SupportedLocalAudio.isSupported(displayName, mimeType)) {
+            return null
+        }
+
+        val retriever = MediaMetadataRetriever()
+        var metaTitle: String? = null
+        var metaArtist: String? = null
+        var metaAlbum: String? = null
+        var durationSeconds = 0
+        var year: Int? = null
+
+        try {
+            retriever.setDataSource(context, uri)
+            metaTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+            metaArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
+            metaAlbum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+            durationSeconds = (durationMs.coerceAtLeast(0L) / 1000L)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
+            year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)
+                ?.trim()
+                ?.take(4)
+                ?.toIntOrNull()
+                ?.takeIf { it > 0 }
+        } catch (_: Exception) {
+            // Fall back to display name metadata when retriever cannot read tags.
+        } finally {
+            runCatching { retriever.release() }
+        }
+
+        val artistValue = normalizeArtistName(metaArtist, unknownArtist)
+        val splitArtists = splitArtistNames(artistValue).ifEmpty { listOf(unknownArtist) }
+        val artists = splitArtists.mapIndexed { index, name ->
+            LocalArtistRecord(
+                id = buildArtistId(null, name, index, splitArtists.size),
+                name = name,
+            )
+        }
+        val albumName = normalizeAlbumName(metaAlbum)
+        val title = normalizeTitle(
+            title = metaTitle,
+            displayName = displayName,
+            fallback = unknownTitle,
+        )
+
+        return LocalTrackRecord(
+            id = uri.toString(),
+            title = title,
+            artists = artists,
+            albumId = albumName?.let {
+                buildAlbumId(
+                    mediaStoreAlbumId = null,
+                    albumName = it,
+                    primaryArtistId = artists.firstOrNull()?.id,
+                )
+            },
+            albumName = albumName,
+            durationSeconds = durationSeconds,
+            year = year,
+            dateModified = LocalDateTime.now(),
+            sizeBytes = sizeBytes,
+            mimeType = mimeType,
+            thumbnailUrl = null,
+        )
+    }
+
     suspend fun scanDevice(scanConfig: LocalSongScanConfig = LocalSongScanConfig()): LocalSongScanSummary = withContext(Dispatchers.IO) {
         val snapshot = queryTracks(scanConfig)
         var summary = LocalSongScanSummary(0, 0)
@@ -90,117 +254,7 @@ constructor(
             val existingArtists = loadArtists(snapshot.artists.map(LocalArtistRecord::id))
             val existingAlbums = loadAlbums(snapshot.albums.map(LocalAlbumRecord::id))
 
-            snapshot.artists.forEach { artist ->
-                val existingArtist = existingArtists[artist.id]
-                insert(
-                    ArtistEntity(
-                        id = artist.id,
-                        name = artist.name,
-                        thumbnailUrl = existingArtist?.thumbnailUrl,
-                        channelId = null,
-                        lastUpdateTime = existingArtist?.lastUpdateTime ?: LocalDateTime.now(),
-                        bookmarkedAt = existingArtist?.bookmarkedAt,
-                        isLocal = true,
-                    ),
-                )
-            }
-
-            snapshot.albums.forEach { album ->
-                val existingAlbum = existingAlbums[album.id]
-                insert(
-                    AlbumEntity(
-                        id = album.id,
-                        playlistId = null,
-                        title = album.title,
-                        year = album.year ?: existingAlbum?.year,
-                        thumbnailUrl = album.thumbnailUrl ?: existingAlbum?.thumbnailUrl?.takeIf {
-                            !it.startsWith("content://media/external/audio/media/")
-                        },
-                        themeColor = existingAlbum?.themeColor,
-                        songCount = album.songCount,
-                        duration = album.duration,
-                        explicit = false,
-                        lastUpdateTime = LocalDateTime.now(),
-                        bookmarkedAt = existingAlbum?.bookmarkedAt,
-                        likedDate = existingAlbum?.likedDate,
-                        inLibrary = existingAlbum?.inLibrary,
-                        isLocal = true,
-                    ),
-                )
-            }
-
-            snapshot.albums.map(LocalAlbumRecord::id).distinct().chunked(SqlBatchSize).forEach(::deleteAlbumArtistMapsByAlbumIds)
-            snapshot.albums.forEach { album ->
-                album.artistIds.forEachIndexed { index, artistId ->
-                    insert(
-                        AlbumArtistMap(
-                            albumId = album.id,
-                            artistId = artistId,
-                            order = index,
-                        ),
-                    )
-                }
-            }
-
-            snapshot.tracks.forEach { track ->
-                val existingSong = existingSongs[track.id]?.song
-                insert(
-                    SongEntity(
-                        id = track.id,
-                        title = track.title,
-                        duration = track.durationSeconds,
-                        thumbnailUrl = track.thumbnailUrl ?: existingSong?.thumbnailUrl?.takeIf {
-                            !it.startsWith("content://media/external/audio/media/")
-                        },
-                        albumId = track.albumId,
-                        albumName = track.albumName,
-                        explicit = existingSong?.explicit ?: false,
-                        year = track.year ?: existingSong?.year,
-                        date = existingSong?.date,
-                        dateModified = track.dateModified ?: existingSong?.dateModified,
-                        liked = existingSong?.liked ?: false,
-                        likedDate = existingSong?.likedDate,
-                        totalPlayTime = existingSong?.totalPlayTime ?: 0L,
-                        inLibrary = null,
-                        dateDownload = existingSong?.dateDownload,
-                        isLocal = true,
-                    ),
-                )
-                upsert(
-                    FormatEntity(
-                        id = track.id,
-                        itag = -1,
-                        mimeType = track.mimeType,
-                        codecs = "",
-                        bitrate = 0,
-                        sampleRate = null,
-                        contentLength = track.sizeBytes,
-                        loudnessDb = null,
-                        perceptualLoudnessDb = null,
-                        playbackUrl = null,
-                    ),
-                )
-                deleteSongArtistMaps(track.id)
-                track.artists.forEachIndexed { index, artist ->
-                    insert(
-                        SongArtistMap(
-                            songId = track.id,
-                            artistId = artist.id,
-                            position = index,
-                        ),
-                    )
-                }
-                deleteSongAlbumMaps(track.id)
-                track.albumId?.let { albumId ->
-                    insert(
-                        SongAlbumMap(
-                            songId = track.id,
-                            albumId = albumId,
-                            index = 0,
-                        ),
-                    )
-                }
-            }
+            upsertLocalSnapshot(snapshot, existingSongs, existingArtists, existingAlbums)
 
             pruneLocalAlbums()
             pruneLocalArtists()
@@ -213,6 +267,125 @@ constructor(
             )
         }
         return@withContext summary
+    }
+
+    private fun pushkar.chorus.music.db.DatabaseDao.upsertLocalSnapshot(
+        snapshot: LocalScanSnapshot,
+        existingSongs: Map<String, Song>,
+        existingArtists: Map<String, ArtistEntity>,
+        existingAlbums: Map<String, AlbumEntity>,
+    ) {
+        snapshot.artists.forEach { artist ->
+            val existingArtist = existingArtists[artist.id]
+            insert(
+                ArtistEntity(
+                    id = artist.id,
+                    name = artist.name,
+                    thumbnailUrl = existingArtist?.thumbnailUrl,
+                    channelId = null,
+                    lastUpdateTime = existingArtist?.lastUpdateTime ?: LocalDateTime.now(),
+                    bookmarkedAt = existingArtist?.bookmarkedAt,
+                    isLocal = true,
+                ),
+            )
+        }
+
+        snapshot.albums.forEach { album ->
+            val existingAlbum = existingAlbums[album.id]
+            insert(
+                AlbumEntity(
+                    id = album.id,
+                    playlistId = null,
+                    title = album.title,
+                    year = album.year ?: existingAlbum?.year,
+                    thumbnailUrl = album.thumbnailUrl ?: existingAlbum?.thumbnailUrl?.takeIf {
+                        !it.startsWith("content://media/external/audio/media/")
+                    },
+                    themeColor = existingAlbum?.themeColor,
+                    songCount = album.songCount,
+                    duration = album.duration,
+                    explicit = false,
+                    lastUpdateTime = LocalDateTime.now(),
+                    bookmarkedAt = existingAlbum?.bookmarkedAt,
+                    likedDate = existingAlbum?.likedDate,
+                    inLibrary = existingAlbum?.inLibrary,
+                    isLocal = true,
+                ),
+            )
+        }
+
+        snapshot.albums.map(LocalAlbumRecord::id).distinct().chunked(SqlBatchSize).forEach(::deleteAlbumArtistMapsByAlbumIds)
+        snapshot.albums.forEach { album ->
+            album.artistIds.forEachIndexed { index, artistId ->
+                insert(
+                    AlbumArtistMap(
+                        albumId = album.id,
+                        artistId = artistId,
+                        order = index,
+                    ),
+                )
+            }
+        }
+
+        snapshot.tracks.forEach { track ->
+            val existingSong = existingSongs[track.id]?.song
+            insert(
+                SongEntity(
+                    id = track.id,
+                    title = track.title,
+                    duration = track.durationSeconds,
+                    thumbnailUrl = track.thumbnailUrl ?: existingSong?.thumbnailUrl?.takeIf {
+                        !it.startsWith("content://media/external/audio/media/")
+                    },
+                    albumId = track.albumId,
+                    albumName = track.albumName,
+                    explicit = existingSong?.explicit ?: false,
+                    year = track.year ?: existingSong?.year,
+                    date = existingSong?.date,
+                    dateModified = track.dateModified ?: existingSong?.dateModified,
+                    liked = existingSong?.liked ?: false,
+                    likedDate = existingSong?.likedDate,
+                    totalPlayTime = existingSong?.totalPlayTime ?: 0L,
+                    inLibrary = null,
+                    dateDownload = existingSong?.dateDownload,
+                    isLocal = true,
+                ),
+            )
+            upsert(
+                FormatEntity(
+                    id = track.id,
+                    itag = -1,
+                    mimeType = track.mimeType,
+                    codecs = "",
+                    bitrate = 0,
+                    sampleRate = null,
+                    contentLength = track.sizeBytes,
+                    loudnessDb = null,
+                    perceptualLoudnessDb = null,
+                    playbackUrl = null,
+                ),
+            )
+            deleteSongArtistMaps(track.id)
+            track.artists.forEachIndexed { index, artist ->
+                insert(
+                    SongArtistMap(
+                        songId = track.id,
+                        artistId = artist.id,
+                        position = index,
+                    ),
+                )
+            }
+            deleteSongAlbumMaps(track.id)
+            track.albumId?.let { albumId ->
+                insert(
+                    SongAlbumMap(
+                        songId = track.id,
+                        albumId = albumId,
+                        index = 0,
+                    ),
+                )
+            }
+        }
     }
 
         private suspend fun loadSongs(ids: List<String>): Map<String, Song> =

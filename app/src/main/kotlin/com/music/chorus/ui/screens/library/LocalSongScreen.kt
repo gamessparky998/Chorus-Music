@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -86,7 +87,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -105,6 +106,7 @@ import pushkar.chorus.music.LocalPlayerAwareWindowInsets
 import pushkar.chorus.music.LocalPlayerConnection
 import dev.chrisbanes.haze.hazeSource
 import pushkar.chorus.music.R
+import pushkar.chorus.music.constants.AppBarHeight
 import pushkar.chorus.music.constants.CONTENT_TYPE_HEADER
 import pushkar.chorus.music.constants.CONTENT_TYPE_SONG
 import pushkar.chorus.music.constants.LocalSongsExcludedFoldersKey
@@ -119,6 +121,7 @@ import pushkar.chorus.music.playback.queues.ListQueue
 import pushkar.chorus.music.ui.component.LocalMenuState
 import pushkar.chorus.music.ui.component.SongListItem
 import pushkar.chorus.music.ui.component.SortHeader
+import pushkar.chorus.music.ui.component.TopFadeBlur
 import pushkar.chorus.music.ui.menu.SongMenu
 import pushkar.chorus.music.utils.rememberPreference
 import pushkar.chorus.music.viewmodels.LocalSongsScanState
@@ -150,7 +153,6 @@ fun LocalSongScreen(
     val scanSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showScanSheet by rememberSaveable { mutableStateOf(false) }
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var query by rememberSaveable { mutableStateOf("") }
     val (sortDescending, onSortDescendingChange) = rememberPreference(LocalSongsSortDescendingKey, true)
     val (sortTypeName, onSortTypeNameChange) = rememberPreference(LocalSongsSortTypeKey, LocalSongSortType.MODIFIED.name)
@@ -170,33 +172,15 @@ fun LocalSongScreen(
         )
     }
 
-    val storagePermission = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_AUDIO
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
+    val uploadAudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.uploadFiles(uris)
         }
     }
-
-    var hasStoragePermission by remember(storagePermission) {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, storagePermission) == PackageManager.PERMISSION_GRANTED,
-        )
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        hasStoragePermission = granted
-    }
-
-    val excludedFolderPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        val normalizedFolder = uri?.toExcludedFolderEntry() ?: return@rememberLauncherForActivityResult
-        onExcludedFoldersChange(
-            LocalSongScanConfig.deduplicateFolderEntries(excludedFolders + normalizedFolder),
-        )
+    val launchAudioUpload = {
+        uploadAudioLauncher.launch(arrayOf("audio/*"))
     }
 
     val collator = remember {
@@ -248,34 +232,20 @@ fun LocalSongScreen(
     val currentQueueItems by rememberUpdatedState(queueItems)
     val currentPlayingMediaId by rememberUpdatedState(mediaMetadata?.id)
 
-    if (showScanSheet) {
-        LocalSongScanSheet(
-            hasStoragePermission = hasStoragePermission,
-            scanState = scanState,
-            minimumDurationSeconds = minimumDurationSeconds,
-            onMinimumDurationSecondsChange = onMinimumDurationSecondsChange,
-            excludedFolders = excludedFolders,
-            onExcludedFoldersChange = onExcludedFoldersChange,
-            onAddExcludedFolder = { excludedFolderPickerLauncher.launch(null) },
-            sheetState = scanSheetState,
-            onDismiss = { showScanSheet = false },
-            onPrimaryAction = {
-                if (hasStoragePermission) {
-                    viewModel.scanDevice(scanConfig)
-                } else {
-                    permissionLauncher.launch(storagePermission)
-                }
-            },
-        )
-    }
-
     val hazeState = remember { dev.chrisbanes.haze.HazeState() }
+    val statusBarTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+    val isScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+    val topBlurAlpha by animateFloatAsState(
+        targetValue = if (isScrolled || isSearchActive) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 220),
+        label = "localSongTopBlurAlpha",
+    )
 
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = if (isEmbedded) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             if (!isEmbedded) {
                 AnimatedContent(
@@ -335,10 +305,16 @@ fun LocalSongScreen(
                         ) {}
                     } else {
                         Box(modifier = Modifier.fillMaxWidth()) {
-                            pushkar.chorus.music.ui.component.TopBarHazeOverlay(
-                                hazeState = hazeState,
-                                pageColor = MaterialTheme.colorScheme.surface,
-                            )
+                            if (topBlurAlpha > 0.01f) {
+                                TopFadeBlur(
+                                    hazeState = hazeState,
+                                    pageColor = MaterialTheme.colorScheme.background,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(statusBarTop + AppBarHeight + 16.dp)
+                                        .graphicsLayer { alpha = topBlurAlpha },
+                                )
+                            }
                             CenterAlignedTopAppBar(
                             title = {
                                 AnimatedVisibility(
@@ -365,9 +341,9 @@ fun LocalSongScreen(
                                         contentDescription = stringResource(R.string.search),
                                     )
                                     TopBarActionGroupItem(
-                                        onClick = { showScanSheet = true },
-                                        painter = painterResource(R.drawable.settings),
-                                        contentDescription = stringResource(R.string.settings),
+                                        onClick = launchAudioUpload,
+                                        painter = painterResource(R.drawable.add),
+                                        contentDescription = "Upload audio",
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -376,7 +352,6 @@ fun LocalSongScreen(
                                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                                 scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                             ),
-                            scrollBehavior = scrollBehavior,
                             windowInsets = TopAppBarDefaults.windowInsets,
                         )
                         }
@@ -390,9 +365,10 @@ fun LocalSongScreen(
         } else {
             paddingValues.calculateTopPadding()
         }
-        val useFullBleedHeroTop = !isEmbedded && !isSearchActive
+        val useFullBleedHeroTop = !isSearchActive
         LazyColumn(
             state = listState,
+            userScrollEnabled = visibleSongs.isNotEmpty(),
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState),
@@ -455,6 +431,7 @@ fun LocalSongScreen(
                     visibleSongCount = visibleSongs.size,
                     onSortTypeChange = { onSortTypeNameChange(it.name) },
                     onSortDescendingChange = onSortDescendingChange,
+                    onUploadClick = launchAudioUpload,
                 )
             }
 
@@ -463,7 +440,10 @@ fun LocalSongScreen(
                     key = "empty",
                     contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    LocalSongEmptyState(query = query)
+                    LocalSongEmptyState(
+                        query = query,
+                        onUploadClick = launchAudioUpload,
+                    )
                 }
             } else {
                 item(
@@ -584,6 +564,7 @@ private fun LocalSongControlsCard(
     visibleSongCount: Int,
     onSortTypeChange: (LocalSongSortType) -> Unit,
     onSortDescendingChange: (Boolean) -> Unit,
+    onUploadClick: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -613,12 +594,23 @@ private fun LocalSongControlsCard(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.secondary,
         )
+
+        Spacer(modifier = Modifier.width(4.dp))
+
+        IconButton(onClick = onUploadClick) {
+            Icon(
+                painter = painterResource(R.drawable.add),
+                contentDescription = "Upload audio",
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 
 @Composable
 private fun LocalSongEmptyState(
     query: String,
+    onUploadClick: () -> Unit,
 ) {
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -640,7 +632,7 @@ private fun LocalSongEmptyState(
             )
             Text(
                 text = if (query.isBlank()) {
-                    stringResource(R.string.local_songs_empty_title)
+                    "No uploaded local audio"
                 } else {
                     stringResource(R.string.local_songs_no_matches_title)
                 },
@@ -649,13 +641,25 @@ private fun LocalSongEmptyState(
             )
             Text(
                 text = if (query.isBlank()) {
-                    stringResource(R.string.local_songs_empty_desc)
+                    "Upload audio files directly from your device. Chorus-Music will only access files you select."
                 } else {
                     stringResource(R.string.local_songs_no_matches_desc)
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
+            if (query.isBlank()) {
+                Button(onClick = onUploadClick) {
+                    Icon(
+                        painter = painterResource(R.drawable.add),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Upload audio")
+                }
+            }
         }
     }
 }

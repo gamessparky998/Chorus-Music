@@ -21,7 +21,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -261,9 +265,7 @@ private fun NewMiniPlayer(
     var showAudioDeviceBottomSheet by remember { mutableStateOf(false) }
 
     val swipeSensitivity by rememberPreference(SwipeSensitivityKey, 0.73f)
-    val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
-
-    val swipeThumbnail = swipeThumbnailPref
+    val swipeThumbnail = true
 
     val layoutDirection = LocalLayoutDirection.current
     val coroutineScope = rememberCoroutineScope()
@@ -316,39 +318,44 @@ private fun NewMiniPlayer(
             .padding(horizontal = FloatingToolbarHorizontalPadding)
             .let { baseModifier ->
                 if (swipeThumbnail) {
-                    baseModifier.pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                dragStartTime = System.currentTimeMillis()
-                                totalDragDistance = 0f
-                            },
-                            onDragCancel = {
-                                coroutineScope.launch {
-                                    offsetXAnimatable.animateTo(0f, animationSpec)
-                                }
-                            },
-                            onHorizontalDrag = { _, dragAmount ->
+                    baseModifier.pointerInput(canSkipPrevious, canSkipNext, swipeSensitivity, layoutDirection) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            dragStartTime = System.currentTimeMillis()
+                            totalDragDistance = 0f
+                            var initialDelta = 0f
+                            val slop = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                                change.consume()
+                                initialDelta = over
+                            } ?: return@awaitEachGesture
+
+                            fun applyDrag(rawDelta: Float) {
                                 val adjustedDragAmount =
-                                    if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
-                                val canSkipPrevious = playerConnection.player.previousMediaItemIndex != -1
-                                val canSkipNext = playerConnection.player.nextMediaItemIndex != -1
+                                    if (layoutDirection == LayoutDirection.Rtl) -rawDelta else rawDelta
                                 val tryingToSwipeRight = adjustedDragAmount > 0
                                 val tryingToSwipeLeft = adjustedDragAmount < 0
                                 val allowLeft = tryingToSwipeLeft && canSkipNext
                                 val allowRight = tryingToSwipeRight && canSkipPrevious
-
                                 val canReturnToCenter =
                                     (tryingToSwipeRight && !canSkipPrevious && offsetXAnimatable.value < 0) ||
-                                            (tryingToSwipeLeft && !canSkipNext && offsetXAnimatable.value > 0)
-
-                                if (allowLeft || allowRight || canReturnToCenter) {
-                                    totalDragDistance += kotlin.math.abs(adjustedDragAmount)
-                                    coroutineScope.launch {
-                                        offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
-                                    }
+                                        (tryingToSwipeLeft && !canSkipNext && offsetXAnimatable.value > 0)
+                                val factor = if (allowLeft || allowRight || canReturnToCenter) 1f else 0.25f
+                                val delta = adjustedDragAmount * factor
+                                totalDragDistance += kotlin.math.abs(delta)
+                                coroutineScope.launch {
+                                    offsetXAnimatable.snapTo(offsetXAnimatable.value + delta)
                                 }
-                            },
-                            onDragEnd = {
+                            }
+
+                            if (initialDelta != 0f) applyDrag(initialDelta)
+
+                            val completed = horizontalDrag(slop.id) { change ->
+                                val delta = change.positionChange().x
+                                change.consume()
+                                if (delta != 0f) applyDrag(delta)
+                            }
+
+                            if (completed) {
                                 val dragDuration = System.currentTimeMillis() - dragStartTime
                                 val velocity = if (dragDuration > 0) totalDragDistance / dragDuration else 0f
                                 val currentOffset = offsetXAnimatable.value
@@ -357,20 +364,20 @@ private fun NewMiniPlayer(
 
                                 val shouldChangeSong =
                                     (kotlin.math.abs(currentOffset) > minDistanceThreshold && velocity > velocityThreshold) ||
-                                            (kotlin.math.abs(currentOffset) > autoSwipeThreshold)
+                                        (kotlin.math.abs(currentOffset) > autoSwipeThreshold)
 
                                 if (shouldChangeSong) {
                                     if (currentOffset > 0 && canSkipPrevious) {
-                                        playerConnection.player.seekToPreviousMediaItem()
-                                    } else if (currentOffset <= 0 && canSkipNext) {
-                                        playerConnection.player.seekToNext()
+                                        playerConnection.seekToPrevious()
+                                    } else if (currentOffset < 0 && canSkipNext) {
+                                        playerConnection.seekToNext()
                                     }
                                 }
-                                coroutineScope.launch {
-                                    offsetXAnimatable.animateTo(0f, animationSpec)
-                                }
                             }
-                        )
+                            coroutineScope.launch {
+                                offsetXAnimatable.animateTo(0f, animationSpec)
+                            }
+                        }
                     }
                 } else baseModifier
             }

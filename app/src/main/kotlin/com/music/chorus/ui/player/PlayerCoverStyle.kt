@@ -88,17 +88,18 @@ internal object VinylCoverStyle : PlayerCoverStyle {
         Canvas(modifier) {
             val r = size.minDimension / 2f
             val c = Offset(size.width / 2f, size.height / 2f)
-            val labelR = r * 0.36f
-            val ringCenterR = r * 0.68f
-            val ringWidth = r * 0.64f
+            val labelR = r * 0.34f
+            val ringCenterR = r * 0.67f
+            val ringWidth = r * 0.66f
 
-            // Album-color-blended deep vinyl body (covers 0.36r..1.00r, leaving center label clear)
+            // Translucent picture-disc vinyl tint (0.34r..1.00r) so album art shows through
+            // while leaving the center label bright and untinted
+            val darkVinylTint = lerp(Color(0xFF0A080A), tint, 0.14f)
             val discBrush = Brush.radialGradient(
-                0.35f to lerp(Color(0xFF141418), tint, 0.24f),
-                0.44f to lerp(Color(0xFF0A0A0D), tint, 0.14f),
-                0.72f to lerp(Color(0xFF09090B), tint, 0.10f),
-                0.95f to lerp(Color(0xFF121216), tint, 0.16f),
-                1.00f to lerp(Color(0xFF222228), tint, 0.22f),
+                0.34f to darkVinylTint.copy(alpha = 0.72f),
+                0.55f to darkVinylTint.copy(alpha = 0.68f),
+                0.88f to darkVinylTint.copy(alpha = 0.72f),
+                1.00f to darkVinylTint.copy(alpha = 0.80f),
                 center = c,
                 radius = r
             )
@@ -109,66 +110,48 @@ internal object VinylCoverStyle : PlayerCoverStyle {
                 style = Stroke(width = ringWidth)
             )
 
-            // Soft album-tinted deadwax halo around the center label
+            // Subtle inner shadow & crisp rim separating the bright center label from the vinyl ring
             drawCircle(
-                color = tint.copy(alpha = 0.20f),
-                radius = r * 0.395f,
+                color = Color.Black.copy(alpha = 0.28f),
+                radius = labelR + 2.dp.toPx(),
                 center = c,
-                style = Stroke(width = r * 0.065f)
+                style = Stroke(width = 4.dp.toPx())
+            )
+            drawCircle(
+                color = lerp(Color.White, tint, 0.30f).copy(alpha = 0.16f),
+                radius = labelR,
+                center = c,
+                style = Stroke(width = 1.dp.toPx())
             )
 
-            // Fine micro-grooves + track-divider bands
-            val grooveTint = lerp(Color.White, tint, 0.45f)
-            val grooveCount = 24
-            val startR = r * 0.44f
-            val endR = r * 0.955f
+            // Clean concentric vinyl groove rings across the darkened outer ring
+            val grooveTint = lerp(Color.White, tint, 0.35f)
+            val grooveCount = 14
+            val startR = r * 0.39f
+            val endR = r * 0.96f
             val step = (endR - startR) / grooveCount
             for (i in 0..grooveCount) {
                 val rad = startR + i * step
-                val isTrackGap = i == 6 || i == 13 || i == 20
                 drawCircle(
-                    color = grooveTint.copy(alpha = if (isTrackGap) 0.10f else 0.04f),
+                    color = grooveTint.copy(alpha = 0.08f),
                     radius = rad,
                     center = c,
-                    style = Stroke(width = if (isTrackGap) 1.4.dp.toPx() else 0.7.dp.toPx())
+                    style = Stroke(width = 0.75.dp.toPx())
                 )
             }
 
-            // Deadwax run-out boundary ring
+            // Clean black spindle hole with a subtle punched-edge rim
+            val holeR = (r * 0.052f).coerceAtLeast(5.dp.toPx())
             drawCircle(
-                color = grooveTint.copy(alpha = 0.07f),
-                radius = r * 0.425f,
-                center = c,
-                style = Stroke(width = 0.9.dp.toPx())
-            )
-
-            // Paper label rim bevel
-            drawCircle(
-                color = lerp(Color.White, tint, 0.30f).copy(alpha = 0.28f),
-                radius = labelR,
-                center = c,
-                style = Stroke(width = 1.4.dp.toPx())
-            )
-
-            // Metallic brushed-chrome spindle collar + bore
-            val collarR = r * 0.072f
-            drawCircle(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFFF4F4F5),
-                        lerp(Color(0xFF71717A), tint, 0.25f),
-                        Color(0xFFE4E4E7)
-                    ),
-                    start = Offset(c.x - collarR, c.y - collarR),
-                    end = Offset(c.x + collarR, c.y + collarR)
-                ),
-                radius = collarR,
+                color = Color(0xFF060608),
+                radius = holeR,
                 center = c
             )
             drawCircle(
-                color = Color(0xFF09090B),
-                radius = r * 0.042f,
-                center = c
+                color = Color.White.copy(alpha = 0.14f),
+                radius = holeR,
+                center = c,
+                style = Stroke(width = 0.8.dp.toPx())
             )
         }
     }
@@ -193,19 +176,19 @@ internal object VinylCoverStyle : PlayerCoverStyle {
         Canvas(modifier) {
             val r = size.minDimension / 2f
             val c = Offset(size.width / 2f, size.height / 2f)
-            val ringCenterR = r * 0.68f
-            val ringWidth = r * 0.64f
+            val ringCenterR = r * 0.67f
+            val ringWidth = r * 0.66f
             val sheenColor = lerp(Color.White, tint, 0.22f)
 
             // Stationary dual-lobe conical specular sheen (confined to vinyl grooves)
             val sheenBrush = Brush.sweepGradient(
                 0.00f to Color.Transparent,
-                0.06f to sheenColor.copy(alpha = 0.16f),
-                0.11f to sheenColor.copy(alpha = 0.06f),
+                0.06f to sheenColor.copy(alpha = 0.11f),
+                0.11f to sheenColor.copy(alpha = 0.04f),
                 0.18f to Color.Transparent,
                 0.45f to Color.Transparent,
-                0.56f to sheenColor.copy(alpha = 0.18f),
-                0.62f to sheenColor.copy(alpha = 0.07f),
+                0.56f to sheenColor.copy(alpha = 0.12f),
+                0.62f to sheenColor.copy(alpha = 0.05f),
                 0.69f to Color.Transparent,
                 1.00f to Color.Transparent,
                 center = c
@@ -220,36 +203,12 @@ internal object VinylCoverStyle : PlayerCoverStyle {
             }
 
             // Outer rim bevel highlight
-            val rimWidth = 1.5.dp.toPx()
+            val rimWidth = 1.2.dp.toPx()
             drawCircle(
-                color = lerp(Color.White, tint, 0.35f).copy(alpha = 0.22f),
+                color = lerp(Color.White, tint, 0.35f).copy(alpha = 0.18f),
                 radius = r - rimWidth / 2f,
                 center = c,
                 style = Stroke(width = rimWidth)
-            )
-
-            // Center metallic spindle bushing & authentic spindle hole (Chorus-Deck style)
-            val spindleR = (r * 0.095f).coerceAtLeast(8.dp.toPx())
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.45f),
-                radius = spindleR + 1.dp.toPx(),
-                center = c,
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0.0f to Color(0xFFF0F0F4),
-                    0.55f to Color(0xFFB8B9C2),
-                    1.0f to Color(0xFF60626A),
-                    center = c,
-                    radius = spindleR,
-                ),
-                radius = spindleR,
-                center = c,
-            )
-            drawCircle(
-                color = Color(0xFF08080A),
-                radius = spindleR * 0.38f,
-                center = c,
             )
 
             // Chorus-Deck Ceramic Tonearm + 3D Pearl Knob
@@ -457,6 +416,7 @@ internal fun PeekingVinylDisc(
 
 internal fun PlayerArtworkStyle.coverStyle(): PlayerCoverStyle = when (this) {
     PlayerArtworkStyle.CARD -> CardCoverStyle
+    PlayerArtworkStyle.FULL_BLEED -> CardCoverStyle
     PlayerArtworkStyle.VINYL -> VinylCoverStyle
     PlayerArtworkStyle.VINYL_SLEEVE -> VinylSleeveCoverStyle
     PlayerArtworkStyle.CLOVER -> CloverCoverStyle

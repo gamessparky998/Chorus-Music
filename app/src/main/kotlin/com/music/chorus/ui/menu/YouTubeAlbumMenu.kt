@@ -1,4 +1,5 @@
 package pushkar.chorus.music.ui.menu
+import pushkar.chorus.music.ui.utils.navigateToArtist
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -202,7 +203,7 @@ fun YouTubeAlbumMenu(
                     modifier = Modifier
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
+                            navController.navigateToArtist(artist.id)
                             showSelectArtistDialog = false
                             onDismiss()
                         }
@@ -216,7 +217,7 @@ fun YouTubeAlbumMenu(
                             .clickable {
                                 showSelectArtistDialog = false
                                 onDismiss()
-                                navController.navigate("artist/${artist.id}")
+                                navController.navigateToArtist(artist.id)
                             }
                             .padding(horizontal = 24.dp),
                     ) {
@@ -522,7 +523,7 @@ fun YouTubeAlbumMenu(
                             },
                             onClick = {
                                 if (artists.size == 1) {
-                                    navController.navigate("artist/${artists[0].id}")
+                                    navController.navigateToArtist(artists[0].id)
                                     onDismiss()
                                 } else {
                                     showSelectArtistDialog = true

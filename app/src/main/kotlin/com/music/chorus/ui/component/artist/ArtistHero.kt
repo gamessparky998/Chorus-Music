@@ -27,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,7 +47,6 @@ import pushkar.chorus.music.ui.utils.resize
 fun ArtistHero(
     thumbnail: String?,
     artistName: String?,
-    topInset: androidx.compose.ui.unit.Dp = 0.dp,
     backgroundVideoUrl: String?,
     showArtistBackgroundVideo: Boolean,
     showArtistVideo: Boolean,
@@ -78,7 +76,7 @@ fun ArtistHero(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(artSizeDp + topInset)
+                .height(artSizeDp)
         ) {
             if (backgroundVideoUrl != null && showArtistBackgroundVideo) {
                 ArtistVideo(
@@ -89,21 +87,9 @@ fun ArtistHero(
             } else if (thumbnail != null) {
                 AsyncImage(
                     model = thumbnail.resize(1200, 1200),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(50.dp),
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.Center
-                )
-
-                AsyncImage(
-                    model = thumbnail.resize(1200, 1200),
                     contentDescription = artistName,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = topInset),
-                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
                     alignment = Alignment.Center
                 )
             }

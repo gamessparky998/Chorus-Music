@@ -45,6 +45,7 @@
     <string name="filter_artists">Artists</string>
     <string name="filter_local">Local</string>
     <string name="filter_playlists">Playlists</string>
+    <string name="filter_my_playlist">My playlist</string>
     <string name="filter_community_playlists">Community playlists</string>
     <string name="filter_featured_playlists">Featured playlists</string>
     <string name="filter_bookmarked">Bookmarked</string>
@@ -431,15 +432,6 @@
     <string name="status_online">Online</string>
     <string name="status_offline">Offline</string>
     <string name="status_checking">Checking...</string>
-    <!-- Recognition Notification -->
-    <string name="recognition_notification_channel_name">Music recognition</string>
-    <string name="recognition_notification_channel_desc">Shows a notification while identifying a song from quick settings</string>
-    <string name="recognition_notification_listening">Listening for music...</string>
-    <string name="recognition_notification_processing">Identifying...</string>
-    <string name="recognition_notification_no_match">No match found</string>
-    <string name="recognition_notification_failed">Recognition failed</string>
-    <string name="listen_on_chorus_music">Listen on Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Recognize music</string>
     <string name="listenbrainz_scrobbling">ListenBrainz scrobbling</string>
     <string name="listenbrainz_scrobbling_description">Automatically submit your listened tracks to ListenBrainz</string>
     <string name="export_directory_unavailable">Unable to access an export directory on this device. Please set one manually.</string>
@@ -494,12 +486,12 @@
     <string name="canvas_source_spotify">Spotify</string>
     <string name="player_appearance_desc">Customize player style, artwork, colors, gradients, and lyrics view</string>
     <string name="player_style">Player style</string>
-    <string name="player_style_default">Default</string>
-    <string name="player_style_default_desc">Artwork-matched mesh, smooth blur transitions, and optional full-bleed cover</string>
-    <string name="player_style_classic">Classic</string>
-    <string name="player_style_classic_desc">Classic Chorus layout with Card, Vinyl, Clover, and custom gradient backgrounds</string>
-    <string name="default_player_customization">Default Player Customization</string>
-    <string name="classic_player_customization">Classic Player Customization</string>
+    <string name="player_style_default">Fluid</string>
+    <string name="player_style_default_desc">Fluid translucent chrome, artwork mesh backdrop, and seamless gestures</string>
+    <string name="player_style_classic">Solid</string>
+    <string name="player_style_classic_desc">Grounded layout with solid button styles, tactile cover shapes, and bottom queue dock</string>
+    <string name="default_player_customization">Fluid Player Customization</string>
+    <string name="classic_player_customization">Solid Player Customization</string>
     <string name="default_player_theme">Backdrop style</string>
     <string name="default_player_theme_mesh">Mesh (Default)</string>
     <string name="default_player_theme_legacy">Legacy Blobs</string>
@@ -512,4 +504,13 @@
     <string name="default_lyrics_queue_blur_desc">Crossfade from the artwork mesh to a soft blurred cover when opening Lyrics or Queue</string>
     <string name="default_backdrop_crossfade">Color transition speed</string>
     <string name="default_backdrop_crossfade_desc">Duration of the mesh crossfade when changing tracks</string>
+    <string name="voice_search">Voice search</string>
+    <string name="voice_search_listening">Listening…</string>
+    <string name="voice_search_error_title">Voice search</string>
+    <string name="voice_search_prompt">Speak a song, artist, or album</string>
+    <string name="voice_search_no_match">Didn\'t catch that. Tap the mic to try again.</string>
+    <string name="voice_search_audio_error">Microphone is busy or unavailable.</string>
+    <string name="voice_search_network_error">Network error while listening. Check your connection.</string>
+    <string name="voice_search_unavailable">Speech recognition is not available on this device.</string>
+    <string name="voice_search_permission_denied">Microphone permission is needed for voice search.</string>
 </resources>

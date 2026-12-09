@@ -93,6 +93,9 @@ fun ChartsScreen(
 
     val chartsPage by viewModel.chartsPage.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    pushkar.chorus.music.BindTopRefreshOverlay(pullRefreshState = pullRefreshState, isRefreshing = isRefreshing)
 
     val lazyListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -126,6 +129,13 @@ fun ChartsScreen(
                 .fillMaxSize()
                 .hazeSource(state = hazeState),
         ) {
+            androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                state = pullRefreshState,
+                isRefreshing = isRefreshing,
+                onRefresh = viewModel::refresh,
+                indicator = {},
+                modifier = Modifier.fillMaxSize(),
+            ) {
             if (isLoading || chartsPage == null) {
                 ShimmerHost(
                     modifier = Modifier
@@ -365,6 +375,7 @@ fun ChartsScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

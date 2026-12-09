@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -597,10 +598,6 @@ fun LockscreenSettings(
         }
     }
 
-    BackHandler(enabled = hasUnsavedChanges && !showUnsavedDialog) {
-        showUnsavedDialog = true
-    }
-
     if (showPlayerStyleDialog) {
         EnumDialog(
             onDismiss = { showPlayerStyleDialog = false },
@@ -719,8 +716,13 @@ fun LockscreenSettings(
         val baseSheetFraction = if (focusMode == CustomiserFocusMode.CLOCK) 0.56f else 0.58f
         val canvasHeightFraction by animateFloatAsState(
             targetValue = if (isFullPreviewHeld) 1.0f else (1f - baseSheetFraction),
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
             label = "canvasHeightFraction",
+        )
+        val sheetCornerOverlap by animateDpAsState(
+            targetValue = if (isFullPreviewHeld) 0.dp else 28.dp,
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            label = "sheetCornerOverlap",
         )
 
         // 1. Upper Live Lock-Screen Canvas (expands to 100% full-screen lock preview during 0.5s press-and-hold)
@@ -729,7 +731,7 @@ fun LockscreenSettings(
             animationSpec = tween(220, easing = FastOutSlowInEasing),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(maxHeight * canvasHeightFraction)
+                .height((maxHeight * canvasHeightFraction + sheetCornerOverlap).coerceAtMost(maxHeight))
                 .align(Alignment.TopCenter),
             label = "lockscreenPreviewMode",
         ) { targetPreviewMode ->
@@ -838,8 +840,8 @@ fun LockscreenSettings(
         // 2. Bottom Rounded Dark Customiser Sheet
         AnimatedVisibility(
             visible = !isFullPreviewHeld,
-            enter = fadeIn(tween(140)) + slideInVertically(tween(200)) { it / 3 },
-            exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 3 },
+            enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 3 },
+            exit = fadeOut(tween(200, easing = FastOutSlowInEasing)) + slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it / 3 },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(maxHeight * baseSheetFraction)
@@ -1076,14 +1078,14 @@ fun LockscreenSettings(
                                         )
 
                                         ClockDimensionOption.WIDTH -> DimensionSliderSpec(
-                                            value = activeWidth,
-                                            range = 0.7f..1.5f,
-                                            label = "${String.format("%.2f", activeWidth)}x",
+                                            value = activeWidth.coerceIn(0.7f, 1.25f),
+                                            range = 0.7f..1.25f,
+                                            label = "${String.format("%.2f", activeWidth.coerceIn(0.7f, 1.25f))}x",
                                             onChange = { v ->
                                                 if (isIos) onIosWidthScaleChange(v) else onClockWidthScaleChange(v)
                                             },
                                             onReset = {
-                                                if (isIos) onIosWidthScaleChange(1.50f) else onClockWidthScaleChange(1.0f)
+                                                if (isIos) onIosWidthScaleChange(1.25f) else onClockWidthScaleChange(1.0f)
                                             },
                                         )
 
@@ -1794,23 +1796,11 @@ private fun LockscreenCustomiserCanvas(
         pushkar.chorus.music.constants.PlayerStyleKey,
         defaultValue = pushkar.chorus.music.constants.PlayerStyle.DEFAULT,
     )
-    val previewDefaultFullBleed by rememberPreference(
-        pushkar.chorus.music.constants.DefaultFullBleedArtKey,
-        defaultValue = false,
-    )
-    val previewClassicFullBleed by rememberPreference(
-        pushkar.chorus.music.constants.ClassicFullBleedArtKey,
-        defaultValue = false,
-    )
-    val previewFullBleed = if (previewMainPlayerStyle == pushkar.chorus.music.constants.PlayerStyle.DEFAULT) {
-        previewDefaultFullBleed
-    } else {
-        previewClassicFullBleed
-    }
     val previewArtworkStyle by rememberEnumPreference(
         pushkar.chorus.music.constants.PlayerArtworkStyleKey,
         defaultValue = pushkar.chorus.music.constants.PlayerArtworkStyle.CARD,
     )
+    val previewFullBleed = previewArtworkStyle == pushkar.chorus.music.constants.PlayerArtworkStyle.FULL_BLEED
     val previewCornerRadius by rememberPreference(
         pushkar.chorus.music.constants.ThumbnailCornerRadiusKey,
         defaultValue = 16f,
@@ -1841,7 +1831,7 @@ private fun LockscreenCustomiserCanvas(
     )
     val previewEnableCanvas by rememberPreference(
         pushkar.chorus.music.constants.CanvasThumbnailAnimationKey,
-        defaultValue = true,
+        defaultValue = false,
     )
     val previewCanvasSource by rememberEnumPreference(
         pushkar.chorus.music.constants.CanvasSourceKey,
@@ -1868,18 +1858,6 @@ private fun LockscreenCustomiserCanvas(
     var previewCanvasFrame by remember(artworkUrl, previewMediaMetadata?.id) {
         mutableStateOf<android.graphics.Bitmap?>(null)
     }
-    val previewBeatPulseState = pushkar.chorus.music.ui.player.rememberBeatPulseState(
-        songId = previewMediaMetadata?.id,
-        isPlaying = previewPlaying,
-        enabled = !previewReduceBlur &&
-            !isDimmedWallpaperAod &&
-            !isPureAmoledAod &&
-            previewDefaultTheme == pushkar.chorus.music.constants.DefaultPlayerTheme.MESH,
-        positionProvider = {
-            previewPlayerConnection?.player?.currentPosition ?: System.currentTimeMillis()
-        },
-        beatInfoLoader = { previewDatabase.beatInfo(it) },
-    )
     val effectivePreviewArtworkStyle = if (
         previewMainPlayerStyle == pushkar.chorus.music.constants.PlayerStyle.DEFAULT &&
         previewArtworkStyle != pushkar.chorus.music.constants.PlayerArtworkStyle.VINYL_SLEEVE
@@ -1986,7 +1964,6 @@ private fun LockscreenCustomiserCanvas(
                     reduceMotion = previewReduceBlur || isDimmedWallpaperAod,
                     trackKey = previewMediaMetadata?.id ?: artworkUrl,
                     canvasFrame = if (isDimmedWallpaperAod) null else previewCanvasFrame,
-                    beatPulse = { previewBeatPulseState.value },
                     modifier = bgModifier,
                 )
                 if (previewFullBleed && artworkUrl != null) {
@@ -2074,7 +2051,8 @@ private fun LockscreenCustomiserCanvas(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .padding(bottom = if (isFullPreviewHeld) 0.dp else 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Top bar: Cancel | Lock / AOD | Done (hidden cleanly during 0.5s press-and-hold full preview)
@@ -2147,7 +2125,22 @@ private fun LockscreenCustomiserCanvas(
                 }
             }
 
-            if (isFullPreviewHeld) {
+            var dragVerticalOffset by remember { mutableStateOf<Float?>(null) }
+            val effectiveVerticalOffset = dragVerticalOffset ?: clockVerticalOffset
+
+            Crossfade(
+                targetState = isFullPreviewHeld,
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                label = "fullPreviewHoldCrossfade",
+            ) { heldFullPreview ->
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+            if (heldFullPreview) {
                 // Full-screen lock screen / AOD preview while user holds for 0.5s
                 Spacer(Modifier.height(24.dp))
 
@@ -2172,7 +2165,7 @@ private fun LockscreenCustomiserCanvas(
                     customColorMode = clockColorMode,
                     customAccentColor = clockCustomColor,
                     customAlignment = clockAlignment,
-                    customVerticalOffsetDp = clockVerticalOffset,
+                    customVerticalOffsetDp = effectiveVerticalOffset,
                     customShowDate = clockShowDate,
                     customShowSeconds = if (isPureAmoledAod) false else clockShowSeconds,
                     colorOverride = when {
@@ -2233,7 +2226,6 @@ private fun LockscreenCustomiserCanvas(
                                     aodImageAlpha = previewAodImageAlpha,
                                     dimmedColorFilter = previewDimmedFilter,
                                     artSize = previewArtSize,
-                                    onFrameSampled = { previewCanvasFrame = it },
                                 )
                             }
                         }
@@ -2313,11 +2305,26 @@ private fun LockscreenCustomiserCanvas(
                         .weight(1f)
                         .padding(vertical = 8.dp)
                         .clipToBounds()
-                        .pointerInput(clockStyle, density) {
+                        .pointerInput(clockStyle, density, clockVerticalOffset) {
                             if (clockStyle == LockscreenClockStyle.CUSTOM) {
-                                detectVerticalDragGestures { _, dragAmount ->
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        dragVerticalOffset = clockVerticalOffset
+                                    },
+                                    onDragEnd = {
+                                        val finalOffset = dragVerticalOffset
+                                        dragVerticalOffset = null
+                                        if (finalOffset != null) {
+                                            onClockVerticalOffsetDelta(finalOffset - clockVerticalOffset)
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        dragVerticalOffset = null
+                                    },
+                                ) { _, dragAmount ->
                                     val deltaDp = with(density) { dragAmount.toDp().value }
-                                    onClockVerticalOffsetDelta(deltaDp)
+                                    val base = dragVerticalOffset ?: clockVerticalOffset
+                                    dragVerticalOffset = (base + deltaDp).coerceIn(-24f, 48f)
                                 }
                             }
                         }
@@ -2454,6 +2461,8 @@ private fun LockscreenCustomiserCanvas(
                 }
 
                 Spacer(Modifier.height(6.dp))
+            }
+            }
             }
         }
     }

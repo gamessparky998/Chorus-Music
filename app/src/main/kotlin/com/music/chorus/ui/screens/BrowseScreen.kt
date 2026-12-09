@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.combinedClickable
@@ -86,9 +88,9 @@ import pushkar.chorus.music.R
                              .combinedClickable(
                                  onClick = {
                                      when (item) {
-                                         is AlbumItem -> navController.navigate("album/${item.id}")
+                                         is AlbumItem -> navController.navigateToAlbum(item.id)
                                          is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                                         is ArtistItem -> navController.navigate("artist/${item.id}")
+                                         is ArtistItem -> navController.navigateToArtist(item.id)
                                          else -> {}
                                      }
                                  },

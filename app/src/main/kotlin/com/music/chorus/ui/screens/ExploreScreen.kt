@@ -1,6 +1,7 @@
 @file:Suppress("OPT_IN_USAGE_ERROR", "OPT_IN_USAGE")
 
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -318,6 +319,9 @@ private fun AlbumsTabContent(
     val coroutineScope = rememberCoroutineScope()
 
     val explorePage by viewModel.explorePage.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    pushkar.chorus.music.BindTopRefreshOverlay(pullRefreshState = pullRefreshState, isRefreshing = isRefreshing)
     val newReleaseAlbums = explorePage?.newReleaseAlbums
     val isOffline = LocalIsOffline.current
     val snackbarHostState = LocalSnackbarHostState.current
@@ -331,6 +335,13 @@ private fun AlbumsTabContent(
         }
     }
 
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        state = pullRefreshState,
+        isRefreshing = isRefreshing,
+        onRefresh = viewModel::refresh,
+        indicator = {},
+        modifier = Modifier.fillMaxSize(),
+    ) {
     if (newReleaseAlbums == null) {
         if (isOffline) {
             Box(
@@ -404,7 +415,7 @@ private fun AlbumsTabContent(
                     modifier = Modifier
                         .combinedClickable(
                             onClick = {
-                                navController.navigate("album/${album.id}")
+                                navController.navigateToAlbum(album.id)
                             },
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -420,5 +431,6 @@ private fun AlbumsTabContent(
                 )
             }
         }
+    }
     }
 }

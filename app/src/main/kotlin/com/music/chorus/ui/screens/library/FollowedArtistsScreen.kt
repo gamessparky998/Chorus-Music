@@ -6,7 +6,9 @@ import pushkar.chorus.music.utils.listItemShape
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -64,6 +66,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
@@ -87,6 +90,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import pushkar.chorus.music.LocalPlayerAwareWindowInsets
 import dev.chrisbanes.haze.hazeSource
 import pushkar.chorus.music.R
+import pushkar.chorus.music.constants.AppBarHeight
 import pushkar.chorus.music.constants.ArtistSortDescendingKey
 import pushkar.chorus.music.constants.ArtistSortType
 import pushkar.chorus.music.constants.ArtistSortTypeKey
@@ -157,6 +161,20 @@ fun FollowedArtistsScreen(
     }
 
     val hazeState = remember { dev.chrisbanes.haze.HazeState() }
+    val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+    val isScrolled by remember(viewType) {
+        derivedStateOf {
+            when (viewType) {
+                LibraryViewType.LIST -> lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
+                LibraryViewType.GRID -> lazyGridState.firstVisibleItemIndex > 0 || lazyGridState.firstVisibleItemScrollOffset > 0
+            }
+        }
+    }
+    val topBlurAlpha by animateFloatAsState(
+        targetValue = if (isScrolled || isSearching) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "followedArtistsTopBlurAlpha",
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         val headerContent = @Composable {
@@ -229,6 +247,7 @@ fun FollowedArtistsScreen(
                 LibraryViewType.LIST ->
                     LazyColumn(
                         state = lazyListState,
+                        userScrollEnabled = followedArtists.isNotEmpty(),
                         contentPadding = LocalPlayerAwareWindowInsets.current
                             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                             .asPaddingValues(),
@@ -279,6 +298,7 @@ fun FollowedArtistsScreen(
                 LibraryViewType.GRID ->
                     LazyVerticalGrid(
                         state = lazyGridState,
+                        userScrollEnabled = followedArtists.isNotEmpty(),
                         columns = GridCells.Adaptive(
                             minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
                         ),
@@ -330,7 +350,16 @@ fun FollowedArtistsScreen(
             }
         }
 
-        pushkar.chorus.music.ui.component.TopBarHazeOverlay(hazeState = hazeState)
+        if (topBlurAlpha > 0.01f) {
+            pushkar.chorus.music.ui.component.TopFadeBlur(
+                hazeState = hazeState,
+                pageColor = MaterialTheme.colorScheme.background,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(statusBarTop + AppBarHeight + 16.dp)
+                    .graphicsLayer { alpha = topBlurAlpha },
+            )
+        }
 
         CenterAlignedTopAppBar(
             title = {

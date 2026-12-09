@@ -52,7 +52,7 @@ import java.util.Locale
 
 internal object CanvasVideoEngine {
     private const val CACHE_BYTES = 64L * 1024L * 1024L
-    private const val MAX_WARM_PLAYERS = 6
+    private const val MAX_WARM_PLAYERS = 3
 
     private class WarmSlot(
         val key: String,
@@ -175,6 +175,8 @@ internal object CanvasVideoEngine {
         else -> MimeTypes.APPLICATION_M3U8
     }
 
+    private fun slotKey(url: String, surfaceTag: String): String = "$surfaceTag::${url.trim()}"
+
     fun acquire(
         context: Context,
         url: String,
@@ -183,7 +185,7 @@ internal object CanvasVideoEngine {
         surfaceTag: String = "default",
     ): Pair<ExoPlayer, Boolean> {
         val normalized = url.trim()
-        val slotKey = normalized
+        val slotKey = slotKey(normalized, surfaceTag)
         synchronized(lock) {
             pool[slotKey]?.let { existing ->
                 val ready = existing.hasRenderedFirstFrame &&
@@ -224,9 +226,9 @@ internal object CanvasVideoEngine {
     }
 
     fun markFirstFrame(url: String, aspectRatio: Float?, surfaceTag: String = "default") {
-        val normalized = url.trim()
+        val key = slotKey(url, surfaceTag)
         synchronized(lock) {
-            pool[normalized]?.let { slot ->
+            pool[key]?.let { slot ->
                 slot.hasRenderedFirstFrame = true
                 if (aspectRatio != null && aspectRatio > 0f) {
                     slot.aspectRatio = aspectRatio
@@ -236,16 +238,16 @@ internal object CanvasVideoEngine {
     }
 
     fun cachedAspectRatio(url: String, surfaceTag: String = "default"): Float {
-        val normalized = url.trim()
+        val key = slotKey(url, surfaceTag)
         synchronized(lock) {
-            return pool[normalized]?.aspectRatio ?: 1f
+            return pool[key]?.aspectRatio ?: 1f
         }
     }
 
     fun attachView(url: String, textureView: TextureView, surfaceTag: String = "default") {
-        val normalized = url.trim()
+        val key = slotKey(url, surfaceTag)
         synchronized(lock) {
-            pool[normalized]?.let { slot ->
+            pool[key]?.let { slot ->
                 if (slot.activeView !== textureView) {
                     slot.activeView = textureView
                     slot.player.setVideoTextureView(textureView)
@@ -255,9 +257,9 @@ internal object CanvasVideoEngine {
     }
 
     fun detachView(url: String, textureView: TextureView?, surfaceTag: String = "default") {
-        val normalized = url.trim()
+        val key = slotKey(url, surfaceTag)
         synchronized(lock) {
-            pool[normalized]?.let { slot ->
+            pool[key]?.let { slot ->
                 if (textureView == null || slot.activeView === textureView) {
                     slot.player.clearVideoTextureView(textureView)
                     slot.activeView = null
@@ -334,32 +336,6 @@ fun CanvasArtworkPlayer(
         }
         if (!isVideoReady && exoPlayer.playbackState == Player.STATE_READY && exoPlayer.videoSize.width > 0) {
             isVideoReady = true
-        }
-    }
-
-    val currentOnFrameSampled by androidx.compose.runtime.rememberUpdatedState(onFrameSampled)
-
-    // Immediate first sample (even when paused) + responsive live frame palette sampling
-    LaunchedEffect(isVideoReady, isPlaying, isAppForeground) {
-        if (!isVideoReady || !isAppForeground || currentOnFrameSampled == null) return@LaunchedEffect
-        var waits = 0
-        while (isActive && textureViewRef?.isAvailable != true && waits < 16) {
-            delay(32L)
-            waits++
-        }
-        textureViewRef?.let { tv ->
-            if (tv.isAvailable) {
-                tv.getBitmap(128, 128)?.let { currentOnFrameSampled?.invoke(it) }
-            }
-        }
-        if (!isPlaying) return@LaunchedEffect
-        while (isActive) {
-            delay(350L)
-            textureViewRef?.let { tv ->
-                if (tv.isAvailable) {
-                    tv.getBitmap(128, 128)?.let { currentOnFrameSampled?.invoke(it) }
-                }
-            }
         }
     }
 

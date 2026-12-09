@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
@@ -133,7 +135,7 @@ fun AccountScreen(
                         modifier = Modifier
                             .combinedClickable(
                                 onClick = {
-                                    navController.navigate("album/${item.id}")
+                                    navController.navigateToAlbum(item.id)
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -169,7 +171,7 @@ fun AccountScreen(
                         modifier = Modifier
                             .combinedClickable(
                                 onClick = {
-                                    navController.navigate("artist/${item.id}")
+                                    navController.navigateToArtist(item.id)
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)

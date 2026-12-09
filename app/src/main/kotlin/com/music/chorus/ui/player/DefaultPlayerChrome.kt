@@ -203,7 +203,6 @@ fun DefaultPlayerBackdrop(
     reduceMotion: Boolean = false,
     trackKey: Any? = artworkUrl,
     canvasFrame: android.graphics.Bitmap? = null,
-    beatPulse: () -> Float = { 0f },
     spotifyCanvasActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -251,7 +250,6 @@ fun DefaultPlayerBackdrop(
                 fadeDurationMs = fadeDurationMs,
                 isLiveCanvas = canvasFrame != null,
                 reduceMotion = reduceMotion,
-                beatPulse = beatPulse,
                 alpha = {
                     if (spotifyCanvasActive || fullArtworkBackdropAlpha >= 1f) 0f else 1f
                 },

@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.component
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -54,7 +56,7 @@ fun LibraryArtistListItem(
     modifier = modifier
         .fillMaxWidth()
         .clickable {
-            navController.navigate("artist/${artist.id}")
+            navController.navigateToArtist(artist.id)
         }
 )
 
@@ -72,7 +74,7 @@ fun LibraryArtistGridItem(
         .fillMaxWidth()
         .combinedClickable(
             onClick = {
-                navController.navigate("artist/${artist.id}")
+                navController.navigateToArtist(artist.id)
             },
             onLongClick = {
                 menuState.show {
@@ -121,7 +123,7 @@ fun LibraryAlbumListItem(
     modifier = modifier
         .fillMaxWidth()
         .clickable {
-            navController.navigate("album/${album.id}")
+            navController.navigateToAlbum(album.id)
         }
 )
 
@@ -144,7 +146,7 @@ fun LibraryAlbumGridItem(
         .fillMaxWidth()
         .combinedClickable(
             onClick = {
-                navController.navigate("album/${album.id}")
+                navController.navigateToAlbum(album.id)
             },
             onLongClick = {
                 menuState.show {

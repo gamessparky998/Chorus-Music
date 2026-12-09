@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.activity.compose.BackHandler
 import pushkar.chorus.music.ui.utils.resize
@@ -175,7 +177,7 @@ fun AlbumScreen(
     val hideVideoSongs = if (dataSaverEnabled) true else hideVideoSongsPref
     val albumCanvasEnabledPref by rememberPreference(
         key = pushkar.chorus.music.constants.CanvasThumbnailAnimationKey,
-        defaultValue = true,
+        defaultValue = false,
     )
     val albumCanvasEnabled = if (dataSaverEnabled) false else albumCanvasEnabledPref
 
@@ -315,6 +317,16 @@ fun AlbumScreen(
         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         .asPaddingValues()
 
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    pushkar.chorus.music.BindTopRefreshOverlay(pullRefreshState = pullRefreshState, isRefreshing = isRefreshing)
+
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        state = pullRefreshState,
+        isRefreshing = isRefreshing,
+        onRefresh = viewModel::refresh,
+        indicator = {},
+    ) {
     Box(modifier = Modifier.fillMaxSize().hazeSource(state = hazeState)) {
         if (albumThumbnail != null) {
             Box(
@@ -393,11 +405,10 @@ fun AlbumScreen(
                     val isAlbumLiveCanvasActive = albumCanvasEnabled && canvasArtwork != null
                     val heroHazeState = remember { HazeState() }
                     val bgColor = MaterialTheme.colorScheme.background
-                    val topSafeInset = statusBarTop + AppBarHeight * 0.65f
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(artSizeDp + topSafeInset)
+                            .height(artSizeDp)
                             .clipToBounds()
                     ) {
                         Box(
@@ -405,39 +416,20 @@ fun AlbumScreen(
                                 .fillMaxSize()
                                 .hazeSource(state = heroHazeState)
                         ) {
-                            if (!isAlbumLiveCanvasActive) {
-                                AsyncImage(
-                                    model = albumWithSongs.album.thumbnailUrl?.resize(1200, 1200),
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize().blur(50.dp),
-                                    contentScale = ContentScale.Crop,
-                                    alignment = Alignment.Center
-                                )
-
-                                AsyncImage(
-                                    model = albumWithSongs.album.thumbnailUrl?.resize(1200, 1200),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(top = topSafeInset),
-                                    contentScale = ContentScale.Fit,
-                                    alignment = Alignment.Center
-                                )
-                            } else {
-                                AsyncImage(
-                                    model = albumWithSongs.album.thumbnailUrl?.resize(1200, 1200),
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop,
-                                    alignment = Alignment.Center
-                                )
-                            }
+                            AsyncImage(
+                                model = albumWithSongs.album.thumbnailUrl?.resize(1200, 1200),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.Center
+                            )
 
                             if (isAlbumLiveCanvasActive) {
+                                val isPlayerSettledExpanded = pushkar.chorus.music.LocalIsPlayerExpanded.current
                                 CanvasArtworkPlayer(
                                     primaryUrl = canvasArtwork.animated,
                                     fallbackUrl = canvasArtwork.videoUrl,
-                                    isPlaying = true,
+                                    isPlaying = !isPlayerSettledExpanded,
                                     surfaceTag = "album",
                                     modifier = Modifier.fillMaxSize().clipToBounds()
                                 )
@@ -491,7 +483,7 @@ fun AlbumScreen(
                                     .fillMaxWidth()
                                     .align(Alignment.BottomCenter)
                                     .padding(horizontal = 24.dp)
-                                    .padding(bottom = 18.dp),
+                                    .padding(bottom = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -515,7 +507,7 @@ fun AlbumScreen(
                                         modifier = Modifier
                                             .combinedClickable(
                                                 onClick = {
-                                                    navController.navigate("artist/${artist.id}")
+                                                    navController.navigateToArtist(artist.id)
                                                 }
                                             )
                                     ) {
@@ -580,7 +572,7 @@ fun AlbumScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 12.dp, bottom = 8.dp),
+                            .padding(top = 26.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
 
@@ -757,7 +749,7 @@ fun AlbumScreen(
                                     append(" ")
                                     albumWithSongs.artists.fastForEachIndexed { index, artist ->
                                         val link = LinkAnnotation.Clickable(artist.id) {
-                                            navController.navigate("artist/${artist.id}")
+                                            navController.navigateToArtist(artist.id)
                                         }
                                         withLink(link) {
                                             append(artist.name)
@@ -883,7 +875,7 @@ fun AlbumScreen(
                                 modifier =
                                     Modifier
                                         .combinedClickable(
-                                            onClick = { navController.navigate("album/${item.id}") },
+                                            onClick = { navController.navigateToAlbum(item.id) },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 menuState.show {
@@ -925,7 +917,7 @@ fun AlbumScreen(
                                 modifier =
                                     Modifier
                                         .combinedClickable(
-                                            onClick = { navController.navigate("album/${item.id}") },
+                                            onClick = { navController.navigateToAlbum(item.id) },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 menuState.show {
@@ -949,36 +941,81 @@ fun AlbumScreen(
             }
         } else {
             item(key = "loading") {
+                val configuration = LocalConfiguration.current
+                val isTablet = configuration.screenWidthDp > 600
+                val artSizeDp = if (isTablet) 300.dp else configuration.screenWidthDp.dp
                 pushkar.chorus.music.ui.component.shimmer.ShimmerHost(
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                            .height(artSizeDp)
+                    ) {
+                        Spacer(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.onSurface)
+                                .fadingEdge(bottom = 140.dp)
+                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 24.dp)
+                                .padding(bottom = 4.dp),
+                        ) {
+                            pushkar.chorus.music.ui.component.shimmer.TextPlaceholder(
+                                height = 30.dp,
+                                modifier = Modifier.fillMaxWidth(0.65f)
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onSurface)
+                                )
+                                pushkar.chorus.music.ui.component.shimmer.TextPlaceholder(
+                                    height = 18.dp,
+                                    modifier = Modifier.width(120.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(160.dp)
+                                    .height(26.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurface)
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 32.dp)
+                            .padding(top = 26.dp, bottom = 16.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(220.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.onSurface)
-                                .fadingEdge(bottom = 32.dp)
                         )
-                        Spacer(Modifier.height(18.dp))
-                        pushkar.chorus.music.ui.component.shimmer.TextPlaceholder(
-                            height = 26.dp,
-                            modifier = Modifier.fillMaxWidth(0.65f)
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        pushkar.chorus.music.ui.component.shimmer.TextPlaceholder(
-                            height = 16.dp,
-                            modifier = Modifier.fillMaxWidth(0.42f)
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        pushkar.chorus.music.ui.component.shimmer.TextPlaceholder(
-                            height = 13.dp,
-                            modifier = Modifier.fillMaxWidth(0.32f)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface)
                         )
                     }
                     repeat(7) {
@@ -1017,6 +1054,7 @@ fun AlbumScreen(
                 }
             }
         }
+    }
     }
     }
 

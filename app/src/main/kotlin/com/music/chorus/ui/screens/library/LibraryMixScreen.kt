@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens.library
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import pushkar.chorus.music.utils.listItemShape
 
@@ -395,7 +397,7 @@ fun LibraryMixScreen(
                                         .fillMaxWidth()
                                         .combinedClickable(
                                             onClick = {
-                                                navController.navigate("artist/${item.id}")
+                                                navController.navigateToArtist(item.id)
                                             },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -441,7 +443,7 @@ fun LibraryMixScreen(
                                         .fillMaxWidth()
                                         .combinedClickable(
                                             onClick = {
-                                                navController.navigate("album/${item.id}")
+                                                navController.navigateToAlbum(item.id)
                                             },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -556,7 +558,7 @@ fun LibraryMixScreen(
                                         .fillMaxWidth()
                                         .combinedClickable(
                                             onClick = {
-                                                navController.navigate("artist/${item.id}")
+                                                navController.navigateToArtist(item.id)
                                             },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -585,7 +587,7 @@ fun LibraryMixScreen(
                                         .fillMaxWidth()
                                         .combinedClickable(
                                             onClick = {
-                                                navController.navigate("album/${item.id}")
+                                                navController.navigateToAlbum(item.id)
                                             },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)

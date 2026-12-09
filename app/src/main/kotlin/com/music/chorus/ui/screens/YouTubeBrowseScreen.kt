@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
@@ -152,8 +154,8 @@ fun YouTubeBrowseScreen(
                                         )
                                     }
                                 }
-                                is AlbumItem -> navController.navigate("album/${item.id}")
-                                is ArtistItem -> navController.navigate("artist/${item.id}")
+                                is AlbumItem -> navController.navigateToAlbum(item.id)
+                                is ArtistItem -> navController.navigateToArtist(item.id)
                                 is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
                             }
                         },

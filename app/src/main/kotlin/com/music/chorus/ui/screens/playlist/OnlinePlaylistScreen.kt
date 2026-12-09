@@ -1,6 +1,8 @@
 @file:Suppress("OPT_IN_USAGE_ERROR", "OPT_IN_USAGE")
 
 package pushkar.chorus.music.ui.screens.playlist
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
@@ -178,6 +180,9 @@ fun OnlinePlaylistScreen(
     val dbPlaylist by viewModel.dbPlaylist.collectAsState()
     val relatedItems by viewModel.relatedItems.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    pushkar.chorus.music.BindTopRefreshOverlay(pullRefreshState = pullRefreshState, isRefreshing = isRefreshing)
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
     val error by viewModel.error.collectAsState()
 
@@ -264,6 +269,13 @@ fun OnlinePlaylistScreen(
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
 
     Box(Modifier.fillMaxSize()) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            state = pullRefreshState,
+            isRefreshing = isRefreshing,
+            onRefresh = viewModel::refresh,
+            indicator = {},
+            modifier = Modifier.fillMaxSize(),
+        ) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.hazeSource(state = hazeState),
@@ -421,8 +433,8 @@ fun OnlinePlaylistScreen(
                                                 onClick = {
                                                     when (item) {
                                                         is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                                                        is AlbumItem -> navController.navigate("album/${item.browseId}")
-                                                        is ArtistItem -> navController.navigate("artist/${item.id}")
+                                                        is AlbumItem -> navController.navigateToAlbum(item.browseId)
+                                                        is ArtistItem -> navController.navigateToArtist(item.id)
                                                         is SongItem -> playerConnection.playQueue(
                                                             YouTubeQueue(
                                                                 WatchEndpoint(videoId = item.id),
@@ -472,6 +484,7 @@ fun OnlinePlaylistScreen(
                     }
                 }
             }
+        }
         }
 
         val isScrolled by remember {

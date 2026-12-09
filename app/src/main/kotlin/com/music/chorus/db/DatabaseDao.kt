@@ -231,6 +231,10 @@ interface DatabaseDao {
     fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
 
     @Transaction
+    @Query("SELECT * FROM playlist_song_map ORDER BY playlistId ASC, position ASC")
+    fun allPlaylistSongs(): Flow<List<PlaylistSong>>
+
+    @Transaction
     @Query("SELECT DISTINCT song.* FROM song JOIN playlist_song_map ON song.id = playlist_song_map.songId WHERE playlist_song_map.playlistId LIKE 'SPOTIFY_%' OR playlist_song_map.playlistId LIKE 'UNIVERSAL_%'")
     fun importedPlaylistSongs(): Flow<List<Song>>
 

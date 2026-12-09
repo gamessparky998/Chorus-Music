@@ -121,13 +121,32 @@ object PlainTextToTtmlConverter {
     fun convertToTtmlLines(
         rawText: String,
         trackDurationMs: Long = 0L,
+        introOffsetMs: Long = 0L,
+    ): List<LyricLine> = convertToTimedLines(rawText, trackDurationMs, introOffsetMs, wordByWord = true)
+
+    /**
+     * Instant duration-weighted conversion from plain text to line-synced LRC-style [LyricLine]s
+     * (`timeMs > 0L`, `isWordSynced == false`).
+     */
+    fun convertToSyncedLines(
+        rawText: String,
+        trackDurationMs: Long = 0L,
+        introOffsetMs: Long = 0L,
+    ): List<LyricLine> = convertToTimedLines(rawText, trackDurationMs, introOffsetMs, wordByWord = false)
+
+    private fun convertToTimedLines(
+        rawText: String,
+        trackDurationMs: Long = 0L,
+        introOffsetMs: Long = 0L,
+        wordByWord: Boolean,
     ): List<LyricLine> {
         val parsed = extractSingableLines(rawText)
         if (parsed.isEmpty()) return emptyList()
 
         val durationMs = trackDurationMs.takeIf { it > 15_000L }
             ?: (parsed.size * 3_400L).coerceIn(30_000L, 420_000L)
-        val introMs = minOf((durationMs * 0.08).toLong(), 12_000L).coerceAtLeast(1_200L)
+        val defaultIntroMs = minOf((durationMs * 0.08).toLong(), 12_000L).coerceAtLeast(1_200L)
+        val introMs = maxOf(defaultIntroMs, introOffsetMs.coerceIn(0L, (durationMs * 0.5).toLong()))
         val outroMs = minOf((durationMs * 0.06).toLong(), 10_000L).coerceAtLeast(1_000L)
         val activeSpanMs = (durationMs - introMs - outroMs).coerceAtLeast(parsed.size * 1_200L)
 
@@ -153,7 +172,31 @@ object PlainTextToTtmlConverter {
             )
         }
 
-        return LrcToTtmlConverter.convertToTtmlLines(timedLines.withBackgroundVocals())
+        val withBg = timedLines.withBackgroundVocals()
+        return if (wordByWord) LrcToTtmlConverter.convertToTtmlLines(withBg) else withBg
+    }
+
+    /**
+     * Resolves parsed [base] lines according to the two conversion toggles:
+     * - Native word-synced TTML/Enhanced LRC is always preserved as word-by-word.
+     * - [convertedSyllable] converts both plain text and line-synced LRC to word-by-word.
+     * - [convertedSynced] converts plain text to line-synced LRC when [convertedSyllable] is off.
+     */
+    fun resolveLines(
+        rawText: String,
+        base: List<LyricLine>,
+        trackDurationMs: Long = 0L,
+        convertedSyllable: Boolean,
+        convertedSynced: Boolean,
+        introOffsetMs: Long = 0L,
+    ): List<LyricLine> {
+        val isPlain = isPlainTextOnly(base)
+        return when {
+            convertedSyllable && isPlain -> convertToTtmlLines(rawText, trackDurationMs, introOffsetMs)
+            convertedSyllable -> LrcToTtmlConverter.convertToTtmlLines(base)
+            convertedSynced && isPlain -> convertToSyncedLines(rawText, trackDurationMs, introOffsetMs)
+            else -> base
+        }
     }
 
     /**
@@ -165,6 +208,7 @@ object PlainTextToTtmlConverter {
         probs: FloatArray,
         frameMs: Float = 32f,
         trackDurationMs: Long = 0L,
+        wordByWord: Boolean = true,
     ): List<LyricLine> {
         if (parsed.isEmpty()) return emptyList()
         if (probs.isEmpty()) {
@@ -184,7 +228,8 @@ object PlainTextToTtmlConverter {
                     alignment = if (line.agent == "v2") LyricAlignment.End else LyricAlignment.Start,
                 )
             }
-            return LrcToTtmlConverter.convertToTtmlLines(fallback.withBackgroundVocals())
+            val withBg = fallback.withBackgroundVocals()
+            return if (wordByWord) LrcToTtmlConverter.convertToTtmlLines(withBg) else withBg
         }
 
         // Smooth short <650ms breaths (~20 frames) inside vocal phrases, and zero out
@@ -271,7 +316,8 @@ object PlainTextToTtmlConverter {
             )
         }
 
-        return LrcToTtmlConverter.convertToTtmlLines(timedLines.withBackgroundVocals())
+        val withBg = timedLines.withBackgroundVocals()
+        return if (wordByWord) LrcToTtmlConverter.convertToTtmlLines(withBg) else withBg
     }
 
     /**
@@ -283,21 +329,29 @@ object PlainTextToTtmlConverter {
         rawText: String,
         trackDurationMs: Long = 0L,
         maxSeconds: Int = 300,
+        wordByWord: Boolean = true,
     ): List<LyricLine> = withContext(Dispatchers.Default) {
         val parsed = extractSingableLines(rawText)
         if (parsed.isEmpty()) return@withContext emptyList()
+        fun fallback(): List<LyricLine> =
+            if (wordByWord) convertToTtmlLines(rawText, trackDurationMs) else convertToSyncedLines(rawText, trackDurationMs)
+
         if (!NeuralVocalAligner.isModelDownloaded(filesDir)) {
-            return@withContext convertToTtmlLines(rawText, trackDurationMs)
+            return@withContext fallback()
         }
         val pcm16k = NeuralVocalAligner.decodeTo16kMono(audioPath, maxSeconds)
-            ?: return@withContext convertToTtmlLines(rawText, trackDurationMs)
+            ?: return@withContext fallback()
         val probs = NeuralVocalAligner.scoreFrames16k(filesDir, pcm16k)
         if (probs.isEmpty()) {
-            return@withContext convertToTtmlLines(rawText, trackDurationMs)
+            return@withContext fallback()
         }
-        val mapped = alignWithVocalProbs(parsed, probs, trackDurationMs = trackDurationMs)
-        if (mapped.isEmpty()) return@withContext convertToTtmlLines(rawText, trackDurationMs)
-        NeuralVocalAligner.alignFileLines(filesDir, audioPath, mapped, maxSeconds)
+        val mapped = alignWithVocalProbs(parsed, probs, trackDurationMs = trackDurationMs, wordByWord = wordByWord)
+        if (mapped.isEmpty()) return@withContext fallback()
+        if (wordByWord) {
+            NeuralVocalAligner.alignFileLines(filesDir, audioPath, mapped, maxSeconds)
+        } else {
+            mapped
+        }
     }
 
     private fun estimateLineWeight(text: String): Float {

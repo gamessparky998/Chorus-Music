@@ -3,6 +3,7 @@
 package pushkar.chorus.music.ui.player
 
 import android.content.Context
+import pushkar.chorus.music.ui.utils.rememberIsForeground
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.activity.compose.BackHandler
@@ -13,8 +14,20 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -110,8 +123,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import pushkar.chorus.music.LocalPlayerConnection
 import pushkar.chorus.music.R
-import pushkar.chorus.music.constants.LyricsLineToWordSyncKey
-import pushkar.chorus.music.constants.LyricsPlainTextToTtmlKey
+import pushkar.chorus.music.constants.LyricsConvertedSyllableKey
+import pushkar.chorus.music.constants.LyricsConvertedSyncedKey
 import pushkar.chorus.music.constants.LyricsRomanizeEnabledKey
 import pushkar.chorus.music.constants.PlayerHorizontalPadding
 import pushkar.chorus.music.db.entities.LyricsEntity
@@ -419,8 +432,9 @@ internal fun DefaultInlineQueue(
     }
 
     val listState = rememberLazyListState()
+    var isAutoScrolling by remember { mutableStateOf(false) }
     LaunchedEffect(listState.isScrollInProgress) {
-        if (listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && !isAutoScrolling && mutableQueueWindows.size > 1) {
             onScrollHideDeck()
         }
     }
@@ -478,9 +492,16 @@ internal fun DefaultInlineQueue(
 
     LaunchedEffect(currentWindowIndex, queueWindows.size) {
         if (currentWindowIndex !in queueWindows.indices) return@LaunchedEffect
-        val isVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == currentWindowIndex }
+        val visibleItems = listState.layoutInfo.visibleItemsInfo
+        if (visibleItems.isEmpty()) return@LaunchedEffect
+        val isVisible = visibleItems.any { it.index == currentWindowIndex }
         if (!isVisible) {
-            listState.animateScrollToItem(currentWindowIndex)
+            try {
+                isAutoScrolling = true
+                listState.animateScrollToItem(currentWindowIndex)
+            } finally {
+                isAutoScrolling = false
+            }
         }
     }
 
@@ -894,6 +915,9 @@ internal fun MorphingTrackHeaderRow(
     showThumbnail: Boolean = false,
     isVideo: Boolean = false,
     isClassic: Boolean = false,
+    fullBleedSwipeEnabled: Boolean = false,
+    canSkipPrevious: Boolean = true,
+    canSkipNext: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -901,6 +925,9 @@ internal fun MorphingTrackHeaderRow(
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
     val isOverlayOpen = collapseProgress() > 0.5f
+    val headerScope = rememberCoroutineScope()
+    val swipeOffset = remember { Animatable(0f) }
+    var skipDirection by remember { mutableIntStateOf(1) }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -927,62 +954,148 @@ internal fun MorphingTrackHeaderRow(
             }
             Spacer(Modifier.width(12.dp))
         }
-        Column(
+        val titleSwipeModifier = if (fullBleedSwipeEnabled && !isOverlayOpen) {
+            Modifier.pointerInput(canSkipPrevious, canSkipNext) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val dragStartMs = System.currentTimeMillis()
+                    var totalDx = 0f
+                    var initialOver = 0f
+                    val slop = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                        change.consume()
+                        initialOver = over
+                    } ?: return@awaitEachGesture
+
+                    fun applyHorizontalDrag(delta: Float) {
+                        val allow = (delta < 0f && canSkipNext) ||
+                            (delta > 0f && canSkipPrevious) ||
+                            (delta > 0f && swipeOffset.value < 0f) ||
+                            (delta < 0f && swipeOffset.value > 0f)
+                        val scaled = delta * (if (allow) 1f else 0.25f)
+                        totalDx += kotlin.math.abs(scaled)
+                        headerScope.launch {
+                            swipeOffset.snapTo(swipeOffset.value + scaled)
+                        }
+                    }
+
+                    if (initialOver != 0f) applyHorizontalDrag(initialOver)
+
+                    val completed = horizontalDrag(slop.id) { change ->
+                        val dx = change.positionChange().x
+                        change.consume()
+                        if (dx != 0f) applyHorizontalDrag(dx)
+                    }
+
+                    if (completed) {
+                        val elapsed = (System.currentTimeMillis() - dragStartMs).coerceAtLeast(1L)
+                        val velocity = totalDx / elapsed
+                        val offset = swipeOffset.value
+                        val minDistance = 64.dp.toPx()
+                        val shouldSkip = kotlin.math.abs(offset) > minDistance ||
+                            (kotlin.math.abs(offset) > 28.dp.toPx() && velocity > 0.45f)
+                        if (shouldSkip) {
+                            if (offset < 0f && canSkipNext) {
+                                skipDirection = 1
+                                playerConnection.seekToNext()
+                            } else if (offset > 0f && canSkipPrevious) {
+                                skipDirection = -1
+                                playerConnection.seekToPrevious()
+                            }
+                        }
+                    }
+                    headerScope.launch {
+                        swipeOffset.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+                        )
+                    }
+                }
+            }
+        } else {
+            Modifier
+        }
+
+        Box(
             modifier = Modifier
                 .weight(1f)
+                .clipToBounds()
+                .then(titleSwipeModifier)
                 .graphicsLayer {
                     val scale = 1f - 0.14f * collapseProgress()
                     scaleX = scale
                     scaleY = scale
+                    translationX = swipeOffset.value
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                 }
                 .then(
                     if (isOverlayOpen) Modifier.clickable(onClick = onReturnToArtwork) else Modifier
                 )
         ) {
-            val metadataScope = rememberCoroutineScope()
-            val primaryArtist = mediaMetadata.artists.firstOrNull { it.name.isNotBlank() }
-            Text(
-                text = mediaMetadata.title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                ),
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (!isOverlayOpen) {
-                    Modifier.clickable {
-                        pushkar.chorus.music.ui.utils.MediaMetadataResolver.navigateToAlbum(
-                            navController = navController,
-                            bottomSheetState = state,
-                            mediaMetadata = mediaMetadata,
-                            coroutineScope = metadataScope,
+            AnimatedContent(
+                targetState = mediaMetadata,
+                contentKey = { it.id },
+                transitionSpec = {
+                    val dir = skipDirection
+                    (slideInHorizontally(
+                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                        initialOffsetX = { (it * 0.45f * dir).toInt() },
+                    ) + fadeIn(tween(durationMillis = 220)))
+                        .togetherWith(
+                            slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                targetOffsetX = { (-it * 0.45f * dir).toInt() },
+                            ) + fadeOut(tween(durationMillis = 180))
                         )
-                    }
-                } else Modifier,
-            )
-            Text(
-                text = mediaMetadata.artists.joinToString { it.name },
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.W500,
-                    fontSize = 20.sp,
-                ),
-                color = textColor.copy(alpha = 0.55f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (!isOverlayOpen && (primaryArtist != null || mediaMetadata.title.isNotBlank())) {
-                    Modifier.clickable {
-                        pushkar.chorus.music.ui.utils.MediaMetadataResolver.navigateToArtist(
-                            navController = navController,
-                            bottomSheetState = state,
-                            artistName = primaryArtist?.name.orEmpty(),
-                            artistId = primaryArtist?.id,
-                            mediaMetadata = mediaMetadata,
-                            coroutineScope = metadataScope,
-                        )
-                    }
-                } else Modifier,
-            )
+                        .using(SizeTransform(clip = false))
+                },
+                label = "groupedTitleArtistSlide",
+            ) { trackMeta ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val metadataScope = rememberCoroutineScope()
+                    val primaryArtist = trackMeta.artists.firstOrNull { it.name.isNotBlank() }
+                    Text(
+                        text = trackMeta.title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                        ),
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (!isOverlayOpen) {
+                            Modifier.clickable {
+                                pushkar.chorus.music.ui.utils.MediaMetadataResolver.navigateToAlbum(
+                                    navController = navController,
+                                    bottomSheetState = state,
+                                    mediaMetadata = trackMeta,
+                                    coroutineScope = metadataScope,
+                                )
+                            }
+                        } else Modifier,
+                    )
+                    Text(
+                        text = trackMeta.artists.joinToString { it.name },
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.W500,
+                            fontSize = 20.sp,
+                        ),
+                        color = textColor.copy(alpha = 0.55f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (!isOverlayOpen && (primaryArtist != null || trackMeta.title.isNotBlank())) {
+                            Modifier.clickable {
+                                pushkar.chorus.music.ui.utils.MediaMetadataResolver.navigateToArtist(
+                                    navController = navController,
+                                    bottomSheetState = state,
+                                    artistName = primaryArtist?.name.orEmpty(),
+                                    artistId = primaryArtist?.id,
+                                    mediaMetadata = trackMeta,
+                                    coroutineScope = metadataScope,
+                                )
+                            }
+                        } else Modifier,
+                    )
+                }
+            }
         }
         Spacer(Modifier.width(8.dp))
         if (isClassic) {
@@ -1078,25 +1191,26 @@ internal fun DefaultLyricPreviewStrip(
     val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val romanizationEnabled by rememberPreference(LyricsRomanizeEnabledKey, true)
-    val lineToWordSync by rememberPreference(LyricsLineToWordSyncKey, true)
-    val plainTextToTtml by rememberPreference(LyricsPlainTextToTtmlKey, true)
+    val convertedSyllable by rememberPreference(LyricsConvertedSyllableKey, false)
+    val convertedSynced by rememberPreference(LyricsConvertedSyncedKey, false)
     val effectiveRomanization = romanizationEnabled && (currentSong?.song?.romanizeLyrics ?: true)
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val lyricsAvailability by playerConnection.lyricsAvailability.collectAsState()
     val raw = currentLyrics?.lyrics?.trim()
     val trackDurationMs = ((currentSong?.song?.duration ?: 0) * 1000L).coerceAtLeast(0L)
 
-    val parsedLines = remember(raw, lineToWordSync, plainTextToTtml, trackDurationMs) {
+    val parsedLines = remember(raw, convertedSyllable, convertedSynced, trackDurationMs) {
         if (raw.isNullOrBlank() || raw == LyricsEntity.LYRICS_NOT_FOUND) {
             emptyList()
         } else {
             val base = parseChorusLyricsToSynced(raw)
-            when {
-                plainTextToTtml && PlainTextToTtmlConverter.isPlainTextOnly(base) ->
-                    PlainTextToTtmlConverter.convertToTtmlLines(raw, trackDurationMs)
-                lineToWordSync -> LrcToTtmlConverter.convertToTtmlLines(base)
-                else -> base
-            }
+            PlainTextToTtmlConverter.resolveLines(
+                rawText = raw,
+                base = base,
+                trackDurationMs = trackDurationMs,
+                convertedSyllable = convertedSyllable,
+                convertedSynced = convertedSynced,
+            )
         }
     }
     val isSynced = remember(parsedLines) { parsedLines.any { it.timeMs > 0L } }
@@ -1110,8 +1224,9 @@ internal fun DefaultLyricPreviewStrip(
     val latestPositionProvider by rememberUpdatedState(positionProvider)
     val latestIsPlaying by rememberUpdatedState(isPlaying)
 
-    LaunchedEffect(parsedLines, isSynced) {
-        if (!isSynced) return@LaunchedEffect
+    val isForeground = rememberIsForeground()
+    LaunchedEffect(parsedLines, isSynced, isForeground) {
+        if (!isSynced || !isForeground) return@LaunchedEffect
         lastSampledAt = 0.0
         while (isActive) {
             withFrameNanos { frameNanos ->

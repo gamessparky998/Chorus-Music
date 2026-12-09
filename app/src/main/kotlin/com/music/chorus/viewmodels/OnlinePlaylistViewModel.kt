@@ -47,6 +47,9 @@ class OnlinePlaylistViewModel @Inject constructor(
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore = _isLoadingMore.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
+
     val dbPlaylist = database.playlistByBrowseId(playlistId)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
@@ -56,11 +59,25 @@ class OnlinePlaylistViewModel @Inject constructor(
     private var proactiveLoadJob: Job? = null
 
     init {
-        fetchInitialPlaylistData()
+        viewModelScope.launch(Dispatchers.IO) {
+            fetchInitialPlaylistData()
+        }
     }
 
-    private fun fetchInitialPlaylistData() {
+    fun refresh() {
+        if (_isRefreshing.value) return
         viewModelScope.launch(Dispatchers.IO) {
+            _isRefreshing.value = true
+            try {
+                fetchInitialPlaylistData(skipCache = true)
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    private suspend fun fetchInitialPlaylistData(skipCache: Boolean = false) {
+        if (!skipCache) {
             val cached = pushkar.chorus.music.ui.utils.MediaMetadataResolver.getCachedPlaylistPage(playlistId)
             if (cached != null) {
                 playlist.value = cached.playlist
@@ -71,29 +88,29 @@ class OnlinePlaylistViewModel @Inject constructor(
             } else {
                 _isLoading.value = true
             }
-            _error.value = null
-            continuation = null
-            proactiveLoadJob?.cancel()
-
-            YouTube.playlist(playlistId)
-                .onSuccess { playlistPage ->
-                    pushkar.chorus.music.ui.utils.MediaMetadataResolver.putCachedPlaylistPage(playlistId, playlistPage)
-                    playlist.value = playlistPage.playlist
-                    playlistSongs.value = applySongFilters(playlistPage.songs)
-                    relatedItems.value = playlistPage.related ?: emptyList()
-                    continuation = playlistPage.songsContinuation
-                    _isLoading.value = false
-                    if (continuation != null) {
-                        startProactiveBackgroundLoading()
-                    }
-                }.onFailure { throwable ->
-                    _error.value = throwable.message?.takeIf { it.isNotBlank() }
-                        ?: throwable::class.java.simpleName
-                        ?: "Failed to load playlist"
-                    _isLoading.value = false
-                    reportException(throwable)
-                }
         }
+        _error.value = null
+        continuation = null
+        proactiveLoadJob?.cancel()
+
+        YouTube.playlist(playlistId)
+            .onSuccess { playlistPage ->
+                pushkar.chorus.music.ui.utils.MediaMetadataResolver.putCachedPlaylistPage(playlistId, playlistPage)
+                playlist.value = playlistPage.playlist
+                playlistSongs.value = applySongFilters(playlistPage.songs)
+                relatedItems.value = playlistPage.related ?: emptyList()
+                continuation = playlistPage.songsContinuation
+                _isLoading.value = false
+                if (continuation != null) {
+                    startProactiveBackgroundLoading()
+                }
+            }.onFailure { throwable ->
+                _error.value = throwable.message?.takeIf { it.isNotBlank() }
+                    ?: throwable::class.java.simpleName
+                    ?: "Failed to load playlist"
+                _isLoading.value = false
+                reportException(throwable)
+            }
     }
 
     private fun startProactiveBackgroundLoading() {
@@ -153,7 +170,9 @@ class OnlinePlaylistViewModel @Inject constructor(
 
     fun retry() {
         proactiveLoadJob?.cancel()
-        fetchInitialPlaylistData()
+        viewModelScope.launch {
+            fetchInitialPlaylistData()
+        }
     }
 
     private fun applySongFilters(songs: List<SongItem>): List<SongItem> {

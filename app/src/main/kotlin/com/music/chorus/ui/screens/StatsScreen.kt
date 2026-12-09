@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -323,7 +325,7 @@ fun StatsScreen(
                             Modifier
                                 .combinedClickable(
                                     onClick = {
-                                        navController.navigate("artist/${artist.id}")
+                                        navController.navigateToArtist(artist.id)
                                     },
                                     onLongClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -375,7 +377,7 @@ fun StatsScreen(
                                     .fillMaxWidth()
                                     .combinedClickable(
                                         onClick = {
-                                            navController.navigate("album/${album.id}")
+                                            navController.navigateToAlbum(album.id)
                                         },
                                         onLongClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

@@ -34,6 +34,7 @@ import pushkar.chorus.music.extensions.filterVideoSongs as filterVideoSongsLocal
 import pushkar.chorus.music.artistvideo.ArtistVideoCanvasProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 @HiltViewModel
 class ArtistViewModel @Inject constructor(
@@ -51,6 +52,9 @@ class ArtistViewModel @Inject constructor(
 
     private val _artistVideoSong = MutableStateFlow<com.music.innertube.models.SongItem?>(null)
     val artistVideoSong: StateFlow<com.music.innertube.models.SongItem?> = _artistVideoSong
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
 
     val libraryArtist = database.artist(artistId)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
@@ -87,39 +91,55 @@ class ArtistViewModel @Inject constructor(
         }
     }
 
+    fun refresh() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                loadArtistsFromYTM()
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
     fun fetchArtistsFromYTM() {
         viewModelScope.launch {
-            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-            val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-            YouTube.artist(artistId)
-                .onSuccess { page ->
-                    val filteredSections = page.sections
-                        .map { section ->
-                            section.copy(items = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
-                        }
-                        .filter { section -> section.items.isNotEmpty() }
+            loadArtistsFromYTM()
+        }
+    }
 
-                    artistPage = page.copy(sections = filteredSections)
-                    pushkar.chorus.music.ui.utils.MediaMetadataResolver.putCachedArtistPage(artistId, page)
+    private suspend fun loadArtistsFromYTM() {
+        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+        YouTube.artist(artistId)
+            .onSuccess { page ->
+                val filteredSections = page.sections
+                    .map { section ->
+                        section.copy(items = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts))
+                    }
+                    .filter { section -> section.items.isNotEmpty() }
 
-                    val topSongsSection = page.sections.find { it.items.firstOrNull() is com.music.innertube.models.SongItem }
-                    topSongsSection?.items?.forEach { item ->
-                        if (item is com.music.innertube.models.SongItem) {
-                            val canvas = ArtistVideoCanvasProvider.getBySongArtist(
-                                song = item.title,
-                                artist = page.artist.title
-                            )
-                            if (canvas?.preferredAnimationUrl != null) {
-                                _artistVideoUrl.value = canvas.preferredAnimationUrl
-                                _artistVideoSong.value = item
-                                return@forEach
-                            }
+                artistPage = page.copy(sections = filteredSections)
+                pushkar.chorus.music.ui.utils.MediaMetadataResolver.putCachedArtistPage(artistId, page)
+
+                val topSongsSection = page.sections.find { it.items.firstOrNull() is com.music.innertube.models.SongItem }
+                topSongsSection?.items?.forEach { item ->
+                    if (item is com.music.innertube.models.SongItem) {
+                        val canvas = ArtistVideoCanvasProvider.getBySongArtist(
+                            song = item.title,
+                            artist = page.artist.title
+                        )
+                        if (canvas?.preferredAnimationUrl != null) {
+                            _artistVideoUrl.value = canvas.preferredAnimationUrl
+                            _artistVideoSong.value = item
+                            return@forEach
                         }
                     }
-                }.onFailure {
-                    reportException(it)
                 }
-        }
+            }.onFailure {
+                reportException(it)
+            }
     }
 }

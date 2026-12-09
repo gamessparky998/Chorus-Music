@@ -16,6 +16,16 @@ class YouTubeQueue(
     private var retryCount = 0
     private val maxRetries = 3
 
+    init {
+        if (endpoint.playlistId == null && endpoint.videoId != null) {
+            endpoint = WatchEndpoint(
+                videoId = endpoint.videoId,
+                playlistId = "RDAMVM${endpoint.videoId}",
+                params = endpoint.params,
+            )
+        }
+    }
+
     override suspend fun getInitialStatus(): Queue.Status {
         return withContext(IO) {
             var lastException: Throwable? = null
@@ -23,6 +33,19 @@ class YouTubeQueue(
             for (attempt in 0..maxRetries) {
                 try {
                     val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
+                    val radioPlaylistId = endpoint.videoId?.let { "RDAMVM$it" }
+                    if (
+                        nextResult.items.size <= 1 &&
+                        nextResult.continuation == null &&
+                        radioPlaylistId != null &&
+                        endpoint.playlistId != radioPlaylistId
+                    ) {
+                        endpoint = WatchEndpoint(
+                            videoId = endpoint.videoId,
+                            playlistId = radioPlaylistId
+                        )
+                        continue
+                    }
                     endpoint = nextResult.endpoint
                     continuation = nextResult.continuation
                     retryCount = 0
@@ -34,10 +57,11 @@ class YouTubeQueue(
                 } catch (e: Exception) {
                     lastException = e
 
-                    if (attempt == 0 && endpoint.videoId != null && endpoint.playlistId == null) {
+                    val radioPlaylistId = endpoint.videoId?.let { "RDAMVM$it" }
+                    if (attempt == 0 && radioPlaylistId != null && endpoint.playlistId != radioPlaylistId) {
                         endpoint = WatchEndpoint(
                             videoId = endpoint.videoId,
-                            playlistId = "RDAMVM${endpoint.videoId}"
+                            playlistId = radioPlaylistId
                         )
                     }
                 }

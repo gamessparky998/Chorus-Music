@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.menu
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -158,7 +160,7 @@ fun YouTubeSongMenu(
                         Modifier
                             .height(ListItemHeight)
                             .clickable {
-                                navController.navigate("artist/${artist.id}")
+                                navController.navigateToArtist(artist.id)
                                 showSelectArtistDialog = false
                                 onDismiss()
                             }
@@ -171,7 +173,7 @@ fun YouTubeSongMenu(
                                 .fillParentMaxWidth()
                                 .height(ListItemHeight)
                                 .clickable {
-                                    navController.navigate("artist/${artist.id}")
+                                    navController.navigateToArtist(artist.id)
                                     showSelectArtistDialog = false
                                     onDismiss()
                                 }
@@ -666,7 +668,7 @@ fun YouTubeSongMenu(
                                 },
                                 onClick = {
                                     if (artists.size == 1) {
-                                        navController.navigate("artist/${artists[0].id}")
+                                        navController.navigateToArtist(artists[0].id)
                                         onDismiss()
                                     } else {
                                         showSelectArtistDialog = true
@@ -687,7 +689,7 @@ fun YouTubeSongMenu(
                                     )
                                 },
                                 onClick = {
-                                    navController.navigate("album/${album.id}")
+                                    navController.navigateToAlbum(album.id)
                                     onDismiss()
                                 }
                             )

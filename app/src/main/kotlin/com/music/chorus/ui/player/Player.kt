@@ -1,4 +1,5 @@
 package pushkar.chorus.music.ui.player
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.activity.compose.BackHandler
 import android.content.ClipData
@@ -181,11 +182,7 @@ import pushkar.chorus.music.LocalPlayerConnection
 import pushkar.chorus.music.R
 import pushkar.chorus.music.constants.AudioQuality
 import pushkar.chorus.music.constants.AudioQualityKey
-import pushkar.chorus.music.constants.CropAlbumArtKey
 import pushkar.chorus.music.constants.DarkModeKey
-import pushkar.chorus.music.constants.HidePlayerThumbnailKey
-import pushkar.chorus.music.constants.HideStatusBarOnFullscreenKey
-import pushkar.chorus.music.constants.EnableLyricsThumbnailPlayPauseKey
 import pushkar.chorus.music.constants.PlayerBackgroundStyle
 import pushkar.chorus.music.constants.PlayerBackgroundStyleKey
 import pushkar.chorus.music.constants.PlayerButtonsStyle
@@ -198,7 +195,6 @@ import pushkar.chorus.music.constants.QueuePeekHeight
 import pushkar.chorus.music.constants.SliderStyle
 import pushkar.chorus.music.constants.SliderStyleKey
 import pushkar.chorus.music.constants.SquigglySliderKey
-import pushkar.chorus.music.constants.SwipeLyricsKey
 import pushkar.chorus.music.constants.ThumbnailCornerRadius
 
 import pushkar.chorus.music.db.entities.LyricsEntity
@@ -239,6 +235,7 @@ import pushkar.chorus.music.ui.screens.settings.DarkMode
 import pushkar.chorus.music.ui.theme.PlayerSliderColors
 import pushkar.chorus.music.ui.utils.ShowMediaInfo
 import pushkar.chorus.music.ui.utils.ShowOffsetDialog
+import pushkar.chorus.music.ui.utils.rememberIsForeground
 import pushkar.chorus.music.utils.makeTimeString
 import pushkar.chorus.music.utils.isLocalMediaId
 import pushkar.chorus.music.utils.rememberEnumPreference
@@ -332,11 +329,10 @@ fun BottomSheetPlayer(
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val isForeground = rememberIsForeground()
 
     val showCodecOnPlayer by rememberPreference(pushkar.chorus.music.constants.ShowCodecOnPlayerKey, false)
     val hidePlayerSlider by rememberPreference(pushkar.chorus.music.constants.HidePlayerSliderKey, false)
-    val (hidePlayerThumbnail, onHidePlayerThumbnailChange) = rememberPreference(HidePlayerThumbnailKey, false)
-    val cropAlbumArt by rememberPreference(CropAlbumArtKey, true)
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val trackChoreography = rememberTrackChoreography(mediaMetadata)
     val textMetadata = trackChoreography.text.value ?: mediaMetadata
@@ -355,10 +351,6 @@ fun BottomSheetPlayer(
     val gradientStopsRaw by rememberPreference(PlayerGradientStopsKey, defaultValue = "")
     val gradientStops = remember(gradientStopsRaw) { decodeGradientStops(gradientStopsRaw) }
     val gradientAngle by rememberPreference(PlayerGradientAngleKey, defaultValue = 90f)
-    var liveCanvasFrame by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(mediaMetadata?.id) {
-        liveCanvasFrame = null
-    }
 
     val playerStyle by rememberEnumPreference(
         key = PlayerStyleKey,
@@ -368,13 +360,9 @@ fun BottomSheetPlayer(
         key = pushkar.chorus.music.constants.DefaultPlayerThemeKey,
         defaultValue = pushkar.chorus.music.constants.DefaultPlayerTheme.MESH
     )
-    val defaultFullBleedArt by rememberPreference(
-        key = pushkar.chorus.music.constants.DefaultFullBleedArtKey,
-        defaultValue = false
-    )
-    val classicFullBleedArt by rememberPreference(
-        key = pushkar.chorus.music.constants.ClassicFullBleedArtKey,
-        defaultValue = false
+    val artworkStyle by rememberEnumPreference(
+        key = pushkar.chorus.music.constants.PlayerArtworkStyleKey,
+        defaultValue = pushkar.chorus.music.constants.PlayerArtworkStyle.CARD
     )
     val defaultMeshIntensity by rememberPreference(
         key = pushkar.chorus.music.constants.DefaultMeshIntensityKey,
@@ -407,7 +395,7 @@ fun BottomSheetPlayer(
         key = pushkar.chorus.music.constants.DataSaverEnabledKey,
         defaultValue = false
     )
-    val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, true)
+    val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, false)
     val enableCanvas = if (dataSaverEnabled) false else enableCanvasPref
     val globalCanvasSource by rememberEnumPreference(
         pushkar.chorus.music.constants.CanvasSourceKey,
@@ -426,9 +414,6 @@ fun BottomSheetPlayer(
         enabled = enableCanvas,
         albumArtistName = prewarmedAlbumArtist,
     )
-    LaunchedEffect(mediaMetadata?.id, enableCanvas) {
-        liveCanvasFrame = null
-    }
     LaunchedEffect(prewarmedCanvas?.animated, prewarmedCanvas?.videoUrl, enableCanvas) {
         if (!enableCanvas) return@LaunchedEffect
         val primary = prewarmedCanvas?.animated?.takeIf { it.isNotBlank() }
@@ -493,8 +478,6 @@ fun BottomSheetPlayer(
             playerToListen.removeListener(listener)
         }
     }
-    val swipeLyrics by rememberPreference(SwipeLyricsKey, false)
-    val enableLyricsThumbnailPlayPause by rememberPreference(EnableLyricsThumbnailPlayPauseKey, false)
 
     DisposableEffect(playerBackground, state.isExpanded, useDarkTheme, mediaMetadata?.id) {
         val window = (context as? android.app.Activity)?.window
@@ -747,8 +730,8 @@ fun BottomSheetPlayer(
         mutableLongStateOf(0L)
     }
 
-    LaunchedEffect(sleepTimerEnabled) {
-        if (sleepTimerEnabled) {
+    LaunchedEffect(sleepTimerEnabled, isForeground) {
+        if (sleepTimerEnabled && isForeground) {
             while (isActive) {
                 sleepTimerTimeLeft =
                     if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
@@ -850,35 +833,19 @@ fun BottomSheetPlayer(
         }
     }
 
-    val hideStatusBarOnFullscreen by rememberPreference(HideStatusBarOnFullscreenKey, defaultValue = false)
-
-    DisposableEffect(isFullScreen, hideStatusBarOnFullscreen) {
-        val window = (context as? android.app.Activity)?.window
-        if (window != null) {
-            val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-            if (isFullScreen && hideStatusBarOnFullscreen) {
-                insetsController.hide(WindowInsetsCompat.Type.statusBars())
-                insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                insetsController.show(WindowInsetsCompat.Type.statusBars())
+    LaunchedEffect(isPlaying, isCasting, isForeground) {
+        if (!isCasting && isForeground) {
+            if (sliderPosition == null) {
+                position = playerConnection.player.currentPosition
+                duration = playerConnection.player.duration
             }
-        }
-
-        onDispose {
-            if (window != null) {
-                val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-                insetsController.show(WindowInsetsCompat.Type.statusBars())
-            }
-        }
-    }
-
-    LaunchedEffect(isPlaying, isCasting) {
-        if (!isCasting && isPlaying) {
-            while (isActive) {
-                delay(100)
-                if (sliderPosition == null) {
-                    position = playerConnection.player.currentPosition
-                    duration = playerConnection.player.duration
+            if (isPlaying) {
+                while (isActive) {
+                    delay(100)
+                    if (sliderPosition == null) {
+                        position = playerConnection.player.currentPosition
+                        duration = playerConnection.player.duration
+                    }
                 }
             }
         }
@@ -962,6 +929,12 @@ fun BottomSheetPlayer(
             deckControlsOpen = true
         }
     }
+    LaunchedEffect(playerStyle) {
+        if (playerStyle != PlayerStyle.DEFAULT) {
+            showInlineQueue = false
+            queueDragging = false
+        }
+    }
     LaunchedEffect(fullScreenLyrics) {
         if (!fullScreenLyrics) {
             deckControlsOpen = true
@@ -1024,15 +997,10 @@ fun BottomSheetPlayer(
         ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
     val heroDensity = LocalDensity.current
     val isBgLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val activeFullBleedArt = defaultFullBleedArt || (playerStyle == PlayerStyle.CLASSIC && classicFullBleedArt)
+    val activeFullBleedArt = artworkStyle == pushkar.chorus.music.constants.PlayerArtworkStyle.FULL_BLEED
     val songFullBleedMode = activeFullBleedArt && !isBgLandscape && !videoMode
     LaunchedEffect(videoMode, enableCanvas) {
-        if (videoMode) {
-            // Clear stale canvas frame once when shifting to video; MusicVideoSurface will sample fresh frames
-            liveCanvasFrame = null
-        } else if (!enableCanvas) {
-            liveCanvasFrame = null
-        }
+        // Clear stale canvas frame if shifting modes
     }
     val statusTopPx = with(heroDensity) { WindowInsets.systemBars.getTop(heroDensity).toFloat() }
     val heroHeightPx = statusTopPx + (restingUpperBoxHeightPx.takeIf { it > 0 }?.toFloat() ?: 900f) * 0.92f
@@ -1060,15 +1028,6 @@ fun BottomSheetPlayer(
                     .fillMaxSize()
                     .background(bottomSheetBackgroundColor)
             ) {
-                val beatPulseState = pushkar.chorus.music.ui.player.rememberBeatPulseState(
-                    songId = mediaMetadata?.id,
-                    isPlaying = isPlaying,
-                    enabled = !reduceDynamicBlur &&
-                        !state.isDismissed &&
-                        defaultPlayerTheme == pushkar.chorus.music.constants.DefaultPlayerTheme.MESH,
-                    positionProvider = { playerConnection.player.currentPosition },
-                    beatInfoLoader = { database.beatInfo(it) },
-                )
                 DefaultPlayerBackdrop(
                     artworkUrl = backgroundThumbnailUrl,
                     gradientColors = gradientColors,
@@ -1090,8 +1049,6 @@ fun BottomSheetPlayer(
                     fadeDurationMs = if (videoMode) minOf(defaultBackdropCrossfadeMs, 260) else defaultBackdropCrossfadeMs,
                     reduceMotion = reduceDynamicBlur,
                     trackKey = mediaMetadata?.id,
-                    canvasFrame = liveCanvasFrame,
-                    beatPulse = { beatPulseState.value },
                     spotifyCanvasActive = songFullBleedMode && enableCanvas && prewarmedCanvas != null,
                     modifier = if (playerStyle == PlayerStyle.DEFAULT) Modifier else Modifier.alpha(backgroundAlpha)
                 )
@@ -1115,7 +1072,7 @@ fun BottomSheetPlayer(
                 dock = artworkDock,
                 artworkUrl = backgroundThumbnailUrl,
                 localMediaId = mediaMetadata?.id,
-                cropArtwork = cropAlbumArt,
+                cropArtwork = true,
             )
             if (showVideoQualitySheet) {
                 VideoQualitySheet(
@@ -1171,10 +1128,6 @@ fun BottomSheetPlayer(
                     popoverBorderColor = popoverBorderColor,
                     popoverDividerColor = popoverDividerColor,
                     showCodecOnPlayer = showCodecOnPlayer,
-                    swipeLyrics = swipeLyrics,
-                    hidePlayerThumbnail = hidePlayerThumbnail,
-                    cropAlbumArt = cropAlbumArt,
-                    enableLyricsThumbnailPlayPause = enableLyricsThumbnailPlayPause,
                     TextBackgroundColor = TextBackgroundColor,
                     textButtonColor = textButtonColor,
                     iconButtonColor = iconButtonColor,
@@ -1282,7 +1235,6 @@ fun BottomSheetPlayer(
                                         modifier = Modifier.fillMaxSize(),
                                         isPlayerExpanded = isExpandedProvider,
                                         isLandscape = true,
-                                        onFrameSampled = { liveCanvasFrame = it },
                                         enableMusicVideoSurface = musicVideoEnabled && !state.isDismissed,
                                         onToggleVideoFullscreen = { MusicVideoEngine.setFullscreen(true) },
                                         onOpenVideoQuality = { showVideoQualitySheet = true },
@@ -1445,55 +1397,54 @@ fun BottomSheetPlayer(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .offset {
-                                    val p = defaultCollapseProgress().coerceIn(0f, 1f)
-                                    val targetLeft = 30.dp.toPx()
-                                    val targetTop = statusTopPx + 32.dp.toPx() + 6.dp.toPx()
-                                    IntOffset(
-                                        androidx.compose.ui.util.lerp(0f, targetLeft, p).roundToInt(),
-                                        androidx.compose.ui.util.lerp(0f, targetTop, p).roundToInt(),
-                                    )
-                                }
                                 .layout { measurable, constraints ->
                                     val p = defaultCollapseProgress().coerceIn(0f, 1f)
                                     val fullW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                                     val fullH = heroHeightPx.coerceAtLeast(1f)
                                     val thumbSizePx = 48.dp.toPx()
+                                    val targetLeft = 30.dp.toPx()
+                                    val targetTop = statusTopPx + 32.dp.toPx() + 6.dp.toPx()
 
                                     val w = androidx.compose.ui.util.lerp(fullW, thumbSizePx, p).roundToInt().coerceAtLeast(1)
                                     val h = androidx.compose.ui.util.lerp(fullH, thumbSizePx, p).roundToInt().coerceAtLeast(1)
+                                    val x = androidx.compose.ui.util.lerp(0f, targetLeft, p).roundToInt()
+                                    val y = androidx.compose.ui.util.lerp(0f, targetTop, p).roundToInt()
 
                                     val placeable = measurable.measure(
                                         constraints.copy(minWidth = w, maxWidth = w, minHeight = h, maxHeight = h)
                                     )
-                                    layout(w, h) {
-                                        placeable.placeRelative(0, 0)
+                                    layout(constraints.maxWidth, 0) {
+                                        placeable.placeRelative(x, y)
                                     }
                                 }
-                                .graphicsLayer {
-                                    alpha = state.progress.coerceIn(0f, 1f)
-                                    val corner = androidx.compose.ui.unit.lerp(0.dp, 8.dp, defaultCollapseProgress()).toPx()
-                                    shape = RoundedCornerShape(corner)
-                                    clip = true
-                                }
-                                .artworkBottomFade { HERO_FADE_FRACTION * (1f - defaultCollapseProgress()) }
-                                .then(
-                                    if (isDefaultOverlayOpen) {
-                                        Modifier.clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = heroReturnToArtwork,
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .playerArtworkDockTarget(
-                                    dock = artworkDock,
-                                    fullBleed = true,
-                                    cornerRadius = 0.dp,
-                                )
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        alpha = state.progress.coerceIn(0f, 1f)
+                                        val corner = androidx.compose.ui.unit.lerp(0.dp, 8.dp, defaultCollapseProgress()).toPx()
+                                        shape = RoundedCornerShape(corner)
+                                        clip = true
+                                    }
+                                    .artworkBottomFade { HERO_FADE_FRACTION * (1f - defaultCollapseProgress()) }
+                                    .then(
+                                        if (isDefaultOverlayOpen) {
+                                            Modifier.clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = heroReturnToArtwork,
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .playerArtworkDockTarget(
+                                        dock = artworkDock,
+                                        fullBleed = true,
+                                        cornerRadius = 0.dp,
+                                    )
+                            ) {
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(backgroundThumbnailUrl)
@@ -1509,7 +1460,6 @@ fun BottomSheetPlayer(
                                     fallbackUrl = heroCanvas.videoUrl,
                                     isPlaying = isPlaying && state.progress > 0.05f && !isDefaultOverlayOpen && !queueDragging,
                                     surfaceTag = "player",
-                                    onFrameSampled = { liveCanvasFrame = it },
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .graphicsLayer {
@@ -1518,6 +1468,7 @@ fun BottomSheetPlayer(
                                 )
                             }
                         }
+                    }
                     }
 
                     val bottomPadding by animateDpAsState(
@@ -1604,10 +1555,12 @@ fun BottomSheetPlayer(
                                             .clickable(enabled = defaultCollapseProgress() < 0.1f) {
                                                 val albumId = mediaMetadata?.album?.id
                                                 if (!albumId.isNullOrBlank()) {
-                                                    navController.navigate("album/$albumId")
+                                                    navController.navigateToAlbum(albumId)
                                                     state.collapseSoft()
-                                                } else {
+                                                } else if (playerStyle == PlayerStyle.DEFAULT) {
                                                     showInlineQueue = true
+                                                } else {
+                                                    queueSheetState.expandSoft()
                                                 }
                                             }
                                             .padding(horizontal = 30.dp, vertical = 1.dp),
@@ -1621,45 +1574,51 @@ fun BottomSheetPlayer(
                             modifier = Modifier
                                 .weight(1f)
                                 .onSizeChanged { artworkBoxHeightPx = it.height.toFloat().coerceAtLeast(1f) }
-                                .pointerInput(showInlineLyrics, showInlineQueue) {
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        if (showInlineLyrics || showInlineQueue || queueSlide.floatValue > 0.01f) {
-                                            return@awaitEachGesture
-                                        }
-                                        val travel = (artworkBoxHeightPx * 0.55f).coerceAtLeast(1f)
-                                        var pulled = 0f
-                                        val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                                            if (overSlop < 0f) {
-                                                pulled = -overSlop
-                                                change.consume()
+                                .then(
+                                    if (playerStyle == PlayerStyle.DEFAULT) {
+                                        Modifier.pointerInput(showInlineLyrics, showInlineQueue) {
+                                            awaitEachGesture {
+                                                val down = awaitFirstDown(requireUnconsumed = false)
+                                                if (showInlineLyrics || showInlineQueue || queueSlide.floatValue > 0.01f) {
+                                                    return@awaitEachGesture
+                                                }
+                                                val travel = (artworkBoxHeightPx * 0.55f).coerceAtLeast(1f)
+                                                var pulled = 0f
+                                                val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                                                    if (overSlop < 0f) {
+                                                        pulled = -overSlop
+                                                        change.consume()
+                                                    }
+                                                }
+                                                if (drag == null || pulled <= 0f) return@awaitEachGesture
+                                                queueDragging = true
+                                                val velocity = VelocityTracker()
+                                                velocity.addPosition(drag.uptimeMillis, drag.position)
+                                                queueSlide.floatValue = (pulled / travel).coerceIn(0f, 1f)
+                                                verticalDrag(drag.id) { change ->
+                                                    pulled = (pulled - change.positionChange().y).coerceAtLeast(0f)
+                                                    velocity.addPosition(change.uptimeMillis, change.position)
+                                                    queueSlide.floatValue = (pulled / travel).coerceIn(0f, 1f)
+                                                    change.consume()
+                                                }
+                                                val flick = -velocity.calculateVelocity().y
+                                                val shouldOpen = when {
+                                                    flick >= 450f -> true
+                                                    flick <= -450f -> false
+                                                    else -> queueSlide.floatValue >= 0.30f
+                                                }
+                                                queueDragging = false
+                                                if (shouldOpen) {
+                                                    deckControlsOpen = true
+                                                }
+                                                showInlineQueue = shouldOpen
+                                                queueReleased++
                                             }
                                         }
-                                        if (drag == null || pulled <= 0f) return@awaitEachGesture
-                                        queueDragging = true
-                                        val velocity = VelocityTracker()
-                                        velocity.addPosition(drag.uptimeMillis, drag.position)
-                                        queueSlide.floatValue = (pulled / travel).coerceIn(0f, 1f)
-                                        verticalDrag(drag.id) { change ->
-                                            pulled = (pulled - change.positionChange().y).coerceAtLeast(0f)
-                                            velocity.addPosition(change.uptimeMillis, change.position)
-                                            queueSlide.floatValue = (pulled / travel).coerceIn(0f, 1f)
-                                            change.consume()
-                                        }
-                                        val flick = -velocity.calculateVelocity().y
-                                        val shouldOpen = when {
-                                            flick >= 450f -> true
-                                            flick <= -450f -> false
-                                            else -> queueSlide.floatValue >= 0.30f
-                                        }
-                                        queueDragging = false
-                                        if (shouldOpen) {
-                                            deckControlsOpen = true
-                                        }
-                                        showInlineQueue = shouldOpen
-                                        queueReleased++
+                                    } else {
+                                        Modifier
                                     }
-                                },
+                                ),
                         ) {
                             val currentSliderPosition by rememberUpdatedState(sliderPosition)
                             val sliderPositionProvider = remember { { currentSliderPosition } }
@@ -1749,13 +1708,13 @@ fun BottomSheetPlayer(
                                         sliderPositionProvider = sliderPositionProvider,
                                         modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
                                         isPlayerExpanded = isExpandedProvider,
-                                        onFrameSampled = { liveCanvasFrame = it },
                                         enableMusicVideoSurface = musicVideoEnabled && !state.isDismissed,
                                         onToggleVideoFullscreen = { MusicVideoEngine.setFullscreen(true) },
                                         onOpenVideoQuality = { showVideoQualitySheet = true },
                                         artScale = 1f,
                                         horizontalPadding = 20.dp,
                                         suppressCanvas = songFullBleedMode && !isDefaultOverlayOpen,
+                                        swipeEnabled = !songFullBleedMode && !isDefaultOverlayOpen,
                                         trailingHeaderContent = {}
                                     )
                                 }
@@ -1864,6 +1823,9 @@ fun BottomSheetPlayer(
                                             showThumbnail = false,
                                             isVideo = videoMode,
                                             isClassic = isClassicStyle,
+                                            fullBleedSwipeEnabled = songFullBleedMode,
+                                            canSkipPrevious = canSkipPrevious,
+                                            canSkipNext = canSkipNext,
                                         )
                                     }
                                 }
@@ -1908,7 +1870,7 @@ fun BottomSheetPlayer(
                     state = queueSheetState,
                     playerBottomSheetState = state,
                     navController = navController,
-                    background = Color.Black.copy(alpha = 0.18f),
+                    background = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
                     onBackgroundColor = onBackgroundColor,
                     TextBackgroundColor = TextBackgroundColor,
                     textButtonColor = textButtonColor,

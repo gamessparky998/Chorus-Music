@@ -177,6 +177,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -270,6 +272,7 @@ class MusicService :
     private lateinit var ipVersion: IpVersion
 
     private var currentQueue: Queue = EmptyQueue
+    private var playQueueJob: Job? = null
     var queueTitle: String? = null
 
     val currentMediaMetadata = MutableStateFlow<pushkar.chorus.music.models.MediaMetadata?>(null)
@@ -1278,7 +1281,7 @@ class MusicService :
 
         if (!isOfflinePlayback) {
             val dataSaverEnabled = dataStore.get(pushkar.chorus.music.constants.DataSaverEnabledKey, false)
-            val canvasEnabled = !dataSaverEnabled && dataStore.get(pushkar.chorus.music.constants.CanvasThumbnailAnimationKey, true)
+            val canvasEnabled = !dataSaverEnabled && dataStore.get(pushkar.chorus.music.constants.CanvasThumbnailAnimationKey, false)
             val canvasSource = dataStore.get(pushkar.chorus.music.constants.CanvasSourceKey).toEnum(pushkar.chorus.music.constants.CanvasSource.AUTO)
             pushkar.chorus.music.ui.utils.MediaMetadataResolver.prefetchForMetadata(
                 meta = effectiveMetadata,
@@ -1322,6 +1325,7 @@ class MusicService :
             return
         }
 
+        playQueueJob?.cancel()
         currentQueue = queue
         queueTitle = null
         val persistShuffleAcrossQueues = dataStore.get(PersistentShuffleAcrossQueuesKey, false)
@@ -1337,46 +1341,76 @@ class MusicService :
             player.prepare()
             player.playWhenReady = playWhenReady
         }
-        scope.launch(SilentHandler) {
-            val initialStatus =
-                withContext(Dispatchers.IO) {
-                    queue.getInitialStatus()
-                        .filterExplicit(dataStore.get(HideExplicitKey, false))
-                        .filterVideoSongs(
-                            dataStore.get(
-                                HideVideoSongsKey,
-                                false
-                            ) || dataStore.get(pushkar.chorus.music.constants.DataSaverEnabledKey, false)
-                        )
-                }
-            if (queue.preloadItem != null && player.playbackState == STATE_IDLE) return@launch
-            if (initialStatus.title != null) {
-                queueTitle = initialStatus.title
-            }
-            if (initialStatus.items.isEmpty()) return@launch
+        playQueueJob = scope.launch(SilentHandler) {
+            val hideExplicit = dataStore.get(HideExplicitKey, false)
+            val hideVideoSongs = dataStore.get(HideVideoSongsKey, false) ||
+                dataStore.get(pushkar.chorus.music.constants.DataSaverEnabledKey, false)
 
-            originalQueueSize = initialStatus.items.size
-            if (queue.preloadItem != null) {
-                val safeIndex =
-                    initialStatus.mediaItemIndex.coerceIn(0, (initialStatus.items.size - 1).coerceAtLeast(0))
-                player.addMediaItems(
-                    0,
-                    initialStatus.items.subList(0, safeIndex)
-                )
-                player.addMediaItems(
-                    initialStatus.items.subList(
-                        (safeIndex + 1).coerceAtMost(initialStatus.items.size),
-                        initialStatus.items.size
-                    )
-                )
+            var initialStatus = withContext(Dispatchers.IO) {
+                try {
+                    queue.getInitialStatus()
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+
+            if (currentQueue !== queue) return@launch
+
+            val preload = queue.preloadItem
+            if (preload != null && (initialStatus == null || initialStatus.items.size <= 1)) {
+                val radioQueue = YouTubeQueue.radio(preload)
+                val radioStatus = withContext(Dispatchers.IO) {
+                    try {
+                        radioQueue.getInitialStatus()
+                            .filterExplicit(hideExplicit)
+                            .filterVideoSongs(hideVideoSongs)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                if (currentQueue !== queue) return@launch
+                if (radioStatus != null && radioStatus.items.size > (initialStatus?.items?.size ?: 0)) {
+                    initialStatus = radioStatus
+                    currentQueue = radioQueue
+                }
+            }
+
+            val resolvedStatus = initialStatus ?: return@launch
+            if (resolvedStatus.title != null) {
+                queueTitle = resolvedStatus.title
+            }
+            if (resolvedStatus.items.isEmpty()) return@launch
+
+            originalQueueSize = resolvedStatus.items.size
+            if (preload != null) {
+                val matchIndex = resolvedStatus.items.indexOfFirst { it.mediaId == preload.id }
+                    .takeIf { it >= 0 }
+                if (matchIndex != null) {
+                    if (matchIndex > 0) {
+                        player.addMediaItems(0, resolvedStatus.items.subList(0, matchIndex))
+                    }
+                    if (matchIndex + 1 < resolvedStatus.items.size) {
+                        player.addMediaItems(
+                            resolvedStatus.items.subList(matchIndex + 1, resolvedStatus.items.size)
+                        )
+                    }
+                } else {
+                    player.addMediaItems(resolvedStatus.items)
+                }
                 resyncCastQueueIfCasting()
             } else {
                 val safeIndex =
-                    initialStatus.mediaItemIndex.coerceIn(0, (initialStatus.items.size - 1).coerceAtLeast(0))
+                    resolvedStatus.mediaItemIndex.coerceIn(0, (resolvedStatus.items.size - 1).coerceAtLeast(0))
                 player.setMediaItems(
-                    initialStatus.items,
+                    resolvedStatus.items,
                     safeIndex,
-                    initialStatus.position,
+                    resolvedStatus.position,
                 )
                 player.prepare()
                 player.playWhenReady = playWhenReady
@@ -1909,28 +1943,34 @@ class MusicService :
 
         if (dataStore.get(AutoLoadMoreKey, true) &&
             reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
-            player.mediaItemCount - player.currentMediaItemIndex <= 5 &&
-            currentQueue.hasNextPage() &&
             player.repeatMode != REPEAT_MODE_ALL
         ) {
-            scope.launch(SilentHandler) {
-                val mediaItems = withContext(Dispatchers.IO) {
-                    currentQueue.nextPage()
-                        .filterExplicit(dataStore.get(HideExplicitKey, false))
-                        .filterVideoSongs(
-                            dataStore.get(
-                                HideVideoSongsKey,
-                                false
-                            ) || dataStore.get(pushkar.chorus.music.constants.DataSaverEnabledKey, false)
-                        )
-                }
-                if (player.playbackState != STATE_IDLE && mediaItems.isNotEmpty()) {
-                    player.addMediaItems(mediaItems)
-                    if (player.shuffleModeEnabled) {
-                        val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
-                        applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
+            if (player.mediaItemCount - player.currentMediaItemIndex <= 5 && currentQueue.hasNextPage()) {
+                scope.launch(SilentHandler) {
+                    val mediaItems = withContext(Dispatchers.IO) {
+                        currentQueue.nextPage()
+                            .filterExplicit(dataStore.get(HideExplicitKey, false))
+                            .filterVideoSongs(
+                                dataStore.get(
+                                    HideVideoSongsKey,
+                                    false
+                                ) || dataStore.get(pushkar.chorus.music.constants.DataSaverEnabledKey, false)
+                            )
+                    }
+                    if (player.playbackState != STATE_IDLE && mediaItems.isNotEmpty()) {
+                        player.addMediaItems(mediaItems)
+                        if (player.shuffleModeEnabled) {
+                            val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
+                            applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
+                        }
                     }
                 }
+            } else if (
+                currentQueue is YouTubeQueue &&
+                !currentQueue.hasNextPage() &&
+                player.mediaItemCount - player.currentMediaItemIndex <= 1
+            ) {
+                startRadioSeamlessly()
             }
         }
 
@@ -2931,45 +2971,53 @@ class MusicService :
      * Pre-warms stream URLs and a small audio head chunk for visible Home/Search candidates
      * so tapping a song starts playback immediately without waiting for `player` + initial bytes.
      */
-    fun prewarmCandidateTracks(mediaIds: List<String>, prebufferBytes: Long = 128L * 1024L) {
+    fun prewarmCandidateTracks(mediaIds: List<String>, prebufferBytes: Long = 512L * 1024L) {
         val candidates = mediaIds.asSequence()
             .filter { it.isNotBlank() && !it.isLocalMediaId() }
             .distinct()
-            .take(4)
+            .take(6)
             .toList()
         if (candidates.isEmpty() || !playerInitialized.value) return
 
         candidatePrewarmJob?.cancel()
         candidatePrewarmJob = scope.launch(Dispatchers.IO) {
-            val cacheFactory = createReadAheadCacheDataSourceFactory()
-            candidates.forEachIndexed { idx, mediaId ->
-                if (!isActive) return@launch
-                if (downloadCache.getCachedSpans(mediaId).isNotEmpty()) return@forEachIndexed
-
-                val warmed = kotlin.runCatching { prewarmAudioStream(mediaId) }.getOrDefault(false)
-                if (!warmed || !isActive) return@forEachIndexed
-
-                if (idx < 2 && !connectivityManager.isActiveNetworkMetered && !playerCache.isCached(mediaId, 0, prebufferBytes)) {
-                    val cachedEntry = songUrlCache["${mediaId}_${audioQuality.name}"]
-                        ?.takeIf { it.second > System.currentTimeMillis() }
-                        ?: return@forEachIndexed
-                    val headers = mutableMapOf("User-Agent" to cachedEntry.third)
-                    YouTube.cookie?.let { cookie -> headers["Cookie"] = cookie }
-                    kotlin.runCatching {
-                        val dataSpec = DataSpec.Builder()
-                            .setUri(cachedEntry.first.toUri())
-                            .setKey(mediaId)
-                            .setPosition(0)
-                            .setLength(prebufferBytes)
-                            .setHttpRequestHeaders(headers)
-                            .build()
-                        CacheWriter(
-                            cacheFactory.createDataSource(),
-                            dataSpec,
-                            null,
-                            null,
-                        ).cache()
+            val warmedIds = kotlinx.coroutines.coroutineScope {
+                candidates.map { mediaId ->
+                    async {
+                        if (!isActive || downloadCache.getCachedSpans(mediaId).isNotEmpty()) {
+                            null
+                        } else {
+                            val warmed = kotlin.runCatching { prewarmAudioStream(mediaId) }.getOrDefault(false)
+                            if (warmed) mediaId else null
+                        }
                     }
+                }.awaitAll()
+            }
+
+            if (!isActive || connectivityManager.isActiveNetworkMetered) return@launch
+            val cacheFactory = createReadAheadCacheDataSourceFactory()
+            warmedIds.filterNotNull().take(3).forEach { mediaId ->
+                if (!isActive) return@launch
+                if (playerCache.isCached(mediaId, 0, prebufferBytes)) return@forEach
+                val cachedEntry = songUrlCache["${mediaId}_${audioQuality.name}"]
+                    ?.takeIf { it.second > System.currentTimeMillis() }
+                    ?: return@forEach
+                val headers = mutableMapOf("User-Agent" to cachedEntry.third)
+                YouTube.cookie?.let { cookie -> headers["Cookie"] = cookie }
+                kotlin.runCatching {
+                    val dataSpec = DataSpec.Builder()
+                        .setUri(cachedEntry.first.toUri())
+                        .setKey(mediaId)
+                        .setPosition(0)
+                        .setLength(prebufferBytes)
+                        .setHttpRequestHeaders(headers)
+                        .build()
+                    CacheWriter(
+                        cacheFactory.createDataSource(),
+                        dataSpec,
+                        null,
+                        null,
+                    ).cache()
                 }
             }
         }

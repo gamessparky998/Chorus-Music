@@ -1,7 +1,12 @@
 @file:Suppress("OPT_IN_USAGE_ERROR", "OPT_IN_USAGE")
 
 package pushkar.chorus.music.ui.screens.search
+import pushkar.chorus.music.ui.utils.navigateToArtist
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,10 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -92,6 +100,23 @@ fun SearchScreen(
     }
     val pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
     var isFirstLaunch by rememberSaveable { mutableStateOf(true) }
+    val context = LocalContext.current
+    var showVoiceSearchSheet by rememberSaveable { mutableStateOf(false) }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            showVoiceSearchSheet = true
+        } else {
+            coroutineScope.launch {
+                snackbarHostState?.currentSnackbarData?.dismiss()
+                snackbarHostState?.showSnackbar(
+                    context.getString(pushkar.chorus.music.R.string.voice_search_permission_denied),
+                )
+            }
+        }
+    }
 
     val onSearch: (String) -> Unit = remember(navController, playerConnection, pauseSearchHistory, coroutineScope, database, isOffline, searchSource, snackbarHostState) {
         { searchQuery ->
@@ -118,7 +143,7 @@ fun SearchScreen(
                     }
 
                     is YouTubeUrlParser.ParsedUrl.Artist -> {
-                        navController.navigate("artist/${parsedUrl.id}")
+                        navController.navigateToArtist(parsedUrl.id)
                     }
 
                     null -> {
@@ -145,6 +170,17 @@ fun SearchScreen(
         }
     }
 
+    if (showVoiceSearchSheet) {
+        pushkar.chorus.music.ui.component.VoiceSearchSheet(
+            onDismiss = { showVoiceSearchSheet = false },
+            onResult = { spokenText ->
+                showVoiceSearchSheet = false
+                query = TextFieldValue(spokenText, TextRange(spokenText.length))
+                onSearch(spokenText)
+            },
+        )
+    }
+
     val topPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     val searchHazeState = remember { HazeState() }
     val density = LocalDensity.current
@@ -162,7 +198,7 @@ fun SearchScreen(
                 .hazeSource(state = searchHazeState)
         ) {
             when (searchSource) {
-                SearchSource.LOCAL -> LocalSearchScreen(
+                SearchSource.LOCAL -> LibrarySearchScreen(
                     query = query.text,
                     navController = navController,
                     onDismiss = { focusManager.clearFocus() },
@@ -211,6 +247,17 @@ fun SearchScreen(
                     onQueryChange = { query = it },
                     onSubmit = { onSearch(query.text) },
                     focusRequester = focusRequester,
+                    onVoiceClick = {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            showVoiceSearchSheet = true
+                        } else {
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
                     placeholder = when (searchSource) {
                         SearchSource.LOCAL -> "Library"
                         SearchSource.ONLINE -> "Chorus Music"
@@ -272,5 +319,16 @@ fun SearchScreen(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+
+    if (showVoiceSearchSheet) {
+        pushkar.chorus.music.ui.component.VoiceSearchSheet(
+            onDismiss = { showVoiceSearchSheet = false },
+            onResult = { spokenText ->
+                showVoiceSearchSheet = false
+                query = TextFieldValue(spokenText, TextRange(spokenText.length))
+                onSearch(spokenText)
+            },
+        )
     }
 }

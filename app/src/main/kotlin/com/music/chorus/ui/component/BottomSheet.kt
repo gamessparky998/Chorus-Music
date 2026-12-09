@@ -57,8 +57,8 @@ import kotlin.math.pow
 
 val PlayerSheetMotionSpec: AnimationSpec<Dp> = spring(
     dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = 195f,
-    visibilityThreshold = 0.5.dp,
+    stiffness = 125f,
+    visibilityThreshold = 0.2.dp,
 )
 
 @Composable
@@ -86,7 +86,7 @@ fun BottomSheet(
                     alpha = if (p <= 0.001f) {
                         0f
                     } else {
-                        val t = ((p - 0.02f) / 0.78f).coerceIn(0f, 1f)
+                        val t = ((p - 0.02f) / 0.98f).coerceIn(0f, 1f)
                         t * t * (3f - 2f * t)
                     }
                 }
@@ -104,50 +104,12 @@ fun BottomSheet(
                     .coerceAtLeast(0f)
                 translationY = y
             }
-            .pointerInput(state, isExpandable, bottomSystemGesturePx) {
-                if (!isExpandable) return@pointerInput
-                val velocityTracker = VelocityTracker()
-
-                while (true) {
-                    awaitPointerEventScope {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        // Exclude the bottom Android system-gesture edge when expanded so
-                        // swiping up to go Home/Recents never drags or snaps the player.
-                        if (!state.isCollapsed && down.position.y >= size.height - bottomSystemGesturePx) {
-                            return@awaitPointerEventScope
-                        }
-
-                        velocityTracker.resetTracking()
-                        var dragged = false
-                        val slopResult = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
-                            velocityTracker.addPointerInputChange(change)
-                            change.consume()
-                            state.dispatchRawDelta(over)
-                            dragged = true
-                        }
-                        if (slopResult != null) {
-                            val completed = verticalDrag(slopResult.id) { change ->
-                                val delta = change.positionChange().y
-                                velocityTracker.addPointerInputChange(change)
-                                change.consume()
-                                state.dispatchRawDelta(delta)
-                                dragged = true
-                            }
-                            if (completed) {
-                                val velocity = -velocityTracker.calculateVelocity().y
-                                velocityTracker.resetTracking()
-                                state.performFling(velocity, onDismiss)
-                            } else if (dragged) {
-                                velocityTracker.resetTracking()
-                                state.performFling(0f, onDismiss)
-                            }
-                        } else if (dragged) {
-                            velocityTracker.resetTracking()
-                            state.performFling(0f, onDismiss)
-                        }
-                    }
-                }
-            }
+            .sheetVerticalDrag(
+                state = state,
+                isExpandable = isExpandable,
+                bottomSystemGesturePx = bottomSystemGesturePx,
+                onDismiss = onDismiss,
+            )
             .graphicsLayer {
                 val isSliding = state.progress < 0.995f
                 if (isSliding) {
@@ -167,7 +129,7 @@ fun BottomSheet(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val t = ((state.progress - 0.02f) / 0.36f).coerceIn(0f, 1f)
+                        val t = ((state.progress - 0.15f) / 0.85f).coerceIn(0f, 1f)
                         alpha = t * t * (3f - 2f * t)
                     },
                 content = content
@@ -182,7 +144,7 @@ fun BottomSheet(
                             alpha = if (state.progress >= 1f) {
                                 0f
                             } else {
-                                val t = (1f - (state.progress / 0.28f)).coerceIn(0f, 1f)
+                                val t = (1f - (state.progress / 0.45f)).coerceIn(0f, 1f)
                                 t * t * (3f - 2f * t)
                             }
                         }
@@ -206,7 +168,7 @@ fun BottomSheet(
 
     if (pinnedCollapsedContent != null &&
         !state.isExpanded &&
-        state.progress < 0.28f &&
+        state.progress < 0.45f &&
         (onDismiss == null || !state.isDismissed)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -216,13 +178,21 @@ fun BottomSheet(
                     .fillMaxWidth()
                     .height(state.collapsedBound)
                     .graphicsLayer {
+                        val dismissDrop = (state.collapsedBound - state.value).toPx().coerceAtLeast(0f)
+                        translationY = dismissDrop
                         alpha = if (state.progress >= 1f) {
                             0f
                         } else {
-                            val t = (1f - (state.progress / 0.28f)).coerceIn(0f, 1f)
+                            val t = (1f - (state.progress / 0.45f)).coerceIn(0f, 1f)
                             t * t * (3f - 2f * t)
                         }
-                    },
+                    }
+                    .sheetVerticalDrag(
+                        state = state,
+                        isExpandable = isExpandable,
+                        bottomSystemGesturePx = bottomSystemGesturePx,
+                        onDismiss = onDismiss,
+                    ),
             ) {
                 Box(
                     modifier = Modifier
@@ -241,6 +211,54 @@ fun BottomSheet(
 
     if (overlayContent != null) {
         Box(modifier = Modifier.fillMaxSize(), content = overlayContent)
+    }
+}
+
+private fun Modifier.sheetVerticalDrag(
+    state: BottomSheetState,
+    isExpandable: Boolean,
+    bottomSystemGesturePx: Float,
+    onDismiss: (() -> Unit)?,
+): Modifier = pointerInput(state, isExpandable, bottomSystemGesturePx, onDismiss) {
+    if (!isExpandable) return@pointerInput
+    val velocityTracker = VelocityTracker()
+
+    while (true) {
+        awaitPointerEventScope {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (!state.isCollapsed && down.position.y >= size.height - bottomSystemGesturePx) {
+                return@awaitPointerEventScope
+            }
+
+            velocityTracker.resetTracking()
+            var dragged = false
+            val slopResult = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                velocityTracker.addPointerInputChange(change)
+                change.consume()
+                state.dispatchRawDelta(over)
+                dragged = true
+            }
+            if (slopResult != null) {
+                val completed = verticalDrag(slopResult.id) { change ->
+                    val delta = change.positionChange().y
+                    velocityTracker.addPointerInputChange(change)
+                    change.consume()
+                    state.dispatchRawDelta(delta)
+                    dragged = true
+                }
+                if (completed) {
+                    val velocity = -velocityTracker.calculateVelocity().y
+                    velocityTracker.resetTracking()
+                    state.performFling(velocity, onDismiss)
+                } else if (dragged) {
+                    velocityTracker.resetTracking()
+                    state.performFling(0f, onDismiss)
+                }
+            } else if (dragged) {
+                velocityTracker.resetTracking()
+                state.performFling(0f, onDismiss)
+            }
+        }
     }
 }
 

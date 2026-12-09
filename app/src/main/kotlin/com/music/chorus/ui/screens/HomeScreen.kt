@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 
@@ -755,7 +757,7 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .combinedBounceClick(
                         onClick = {
-                            navController.navigate("album/${it.id}")
+                            navController.navigateToAlbum(it.id)
                         },
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -776,7 +778,7 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .combinedBounceClick(
                         onClick = {
-                            navController.navigate("artist/${it.id}")
+                            navController.navigateToArtist(it.id)
                         },
                         onLongClick = {
                             haptic.performHapticFeedback(
@@ -816,8 +818,8 @@ fun HomeScreen(
                                 )
                             )
 
-                            is AlbumItem -> navController.navigate("album/${item.id}")
-                            is ArtistItem -> navController.navigate("artist/${item.id}")
+                            is AlbumItem -> navController.navigateToAlbum(item.id)
+                            is ArtistItem -> navController.navigateToArtist(item.id)
                             is PlaylistItem -> navController.navigateToPlaylistItem(item)
                         }
                     },
@@ -1248,8 +1250,8 @@ fun HomeScreen(
                                                                                                     randomItem.toMediaMetadata()
                                                                                                 )
                                                                                             )
-                                                                                            is AlbumItem -> navController.navigate("album/${randomItem.id}")
-                                                                                            is ArtistItem -> navController.navigate("artist/${randomItem.id}")
+                                                                                            is AlbumItem -> navController.navigateToAlbum(randomItem.id)
+                                                                                            is ArtistItem -> navController.navigateToArtist(randomItem.id)
                                                                                             is PlaylistItem -> navController.navigateToPlaylistItem(randomItem)
                                                                                         }
                                                                                     }
@@ -1297,8 +1299,8 @@ fun HomeScreen(
                                                                                         } else {
                                                                                             showOfflinePopup()
                                                                                         }
-                                                                                        is AlbumItem -> navController.navigate("album/${item.id}")
-                                                                                        is ArtistItem -> navController.navigate("artist/${item.id}")
+                                                                                        is AlbumItem -> navController.navigateToAlbum(item.id)
+                                                                                        is ArtistItem -> navController.navigateToArtist(item.id)
 
                                                                                         is PlaylistItem -> navController.navigateToPlaylistItem(item)
                                                                                     }
@@ -1824,9 +1826,9 @@ fun HomeScreen(
                                         },
                                         onClick = {
                                             when (recommendation.title) {
-                                                is Song -> recommendation.title.album?.id?.let { navController.navigate("album/$it") }
-                                                is Album -> navController.navigate("album/${recommendation.title.id}")
-                                                is Artist -> navController.navigate("artist/${recommendation.title.id}")
+                                                is Song -> recommendation.title.album?.id?.let { navController.navigateToAlbum(it) }
+                                                is Album -> navController.navigateToAlbum(recommendation.title.id)
+                                                is Artist -> navController.navigateToArtist(recommendation.title.id)
                                                 is Playlist -> {}
                                             }
                                         },

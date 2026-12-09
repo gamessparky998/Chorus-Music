@@ -1,4 +1,5 @@
 package pushkar.chorus.music.ui.screens
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
@@ -83,7 +84,7 @@ fun NewReleaseScreen(
                 Modifier
                     .combinedClickable(
                         onClick = {
-                            navController.navigate("album/${album.id}")
+                            navController.navigateToAlbum(album.id)
                         },
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

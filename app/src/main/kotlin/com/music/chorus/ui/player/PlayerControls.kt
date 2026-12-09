@@ -163,7 +163,6 @@ import pushkar.chorus.music.constants.AudioQuality
 import pushkar.chorus.music.constants.AudioQualityKey
 import pushkar.chorus.music.constants.CropAlbumArtKey
 import pushkar.chorus.music.constants.DarkModeKey
-import pushkar.chorus.music.constants.HidePlayerThumbnailKey
 import pushkar.chorus.music.constants.HideStatusBarOnFullscreenKey
 import pushkar.chorus.music.constants.EnableLyricsThumbnailPlayPauseKey
 import pushkar.chorus.music.constants.PlayerBackgroundStyle
@@ -249,10 +248,6 @@ internal fun ColumnScope.PlayerControls(
     popoverBorderColor: Color,
     popoverDividerColor: Color,
     showCodecOnPlayer: Boolean,
-    swipeLyrics: Boolean,
-    hidePlayerThumbnail: Boolean,
-    cropAlbumArt: Boolean,
-    enableLyricsThumbnailPlayPause: Boolean,
     TextBackgroundColor: Color,
     textButtonColor: Color,
     iconButtonColor: Color,
@@ -341,65 +336,19 @@ internal fun ColumnScope.PlayerControls(
                     ) { showLyrics ->
                         if (showLyrics) {
                             Row {
-                                if (hidePlayerThumbnail) {
-                                    val thumbShape = RoundedCornerShape(ThumbnailCornerRadius)
-                                    Box(
-                                        modifier = Modifier
-                                            .size(56.dp)
-                                            .clip(thumbShape)
-                                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_launcher_nobg),
-                                            contentDescription = null,
-                                            modifier = Modifier
-                                                .size(32.dp),
-                                            tint = textButtonColor.copy(alpha = 0.7f)
-                                        )
-                                    }
-                                } else {
-                                    val thumbShape = RoundedCornerShape(ThumbnailCornerRadius)
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .size(56.dp)
-                                            .clip(thumbShape)
-                                            .clickable(enabled = isFullScreen && enableLyricsThumbnailPlayPause) {
-                                                playerConnection.togglePlayPause()
-                                            }
-                                    ) {
-                                        AsyncImage(
-                                            model = mediaMetadata.thumbnailUrl,
-                                            contentDescription = null,
-                                            contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-
-                                        if (isFullScreen && enableLyricsThumbnailPlayPause) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = if (isPlaying) 0f else 0.4f))
-                                            )
-
-                                            androidx.compose.animation.AnimatedVisibility(
-                                                visible = !isPlaying,
-                                                enter = fadeIn(),
-                                                exit = fadeOut()
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(
-                                                        if (playbackState == Player.STATE_ENDED) R.drawable.replay
-                                                        else R.drawable.play
-                                                    ),
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                        }
-                                    }
+                                val thumbShape = RoundedCornerShape(ThumbnailCornerRadius)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(thumbShape)
+                                ) {
+                                    AsyncImage(
+                                        model = mediaMetadata.thumbnailUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                             }
@@ -410,11 +359,6 @@ internal fun ColumnScope.PlayerControls(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .SwipeGesture(
-                                enabled = isFullScreen && swipeLyrics,
-                                onSwipeRight = { playerConnection.seekToPrevious() },
-                                onSwipeLeft = { playerConnection.seekToNext() }
-                            )
                     ) {
                         val playerScope = rememberCoroutineScope()
                         AnimatedContent(

@@ -1,4 +1,5 @@
 package pushkar.chorus.music.ui.menu
+import pushkar.chorus.music.ui.utils.navigateToArtist
 
 import android.content.Intent
 import android.widget.Toast
@@ -159,7 +160,7 @@ fun OldPlayerMenu(
                         .fillParentMaxWidth()
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
+                            navController.navigateToArtist(artist.id)
                             showSelectArtistDialog = false
                             playerBottomSheetState.collapseSoft()
                             onDismiss()
@@ -558,7 +559,7 @@ fun OldPlayerMenu(
                                 },
                                 onClick = {
                                     if (mediaMetadata.artists.size == 1) {
-                                        navController.navigate("artist/${mediaMetadata.artists[0].id}")
+                                        navController.navigateToArtist(mediaMetadata.artists[0].id)
                                         playerBottomSheetState.collapseSoft()
                                         onDismiss()
                                     } else {

@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens.search
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -193,6 +195,18 @@ fun OnlineSearchResult(
         }
     }
 
+    LaunchedEffect(searchSummary, itemsPage) {
+        val songIds = buildList {
+            searchSummary?.summaries?.forEach { summary ->
+                summary.items.filterIsInstance<SongItem>().take(4).forEach { add(it.id) }
+            }
+            itemsPage?.items?.filterIsInstance<SongItem>()?.take(4)?.forEach { add(it.id) }
+        }.distinct()
+        if (songIds.isNotEmpty()) {
+            playerConnection.prewarmTracks(songIds)
+        }
+    }
+
     LaunchedEffect(lazyListState) {
         snapshotFlow {
             lazyListState.layoutInfo.visibleItemsInfo.any { it.key == "loading" }
@@ -279,8 +293,8 @@ fun OnlineSearchResult(
                                 }
                             }
 
-                            is AlbumItem -> navController.navigate("album/${item.id}")
-                            is ArtistItem -> navController.navigate("artist/${item.id}")
+                            is AlbumItem -> navController.navigateToAlbum(item.id)
+                            is ArtistItem -> navController.navigateToArtist(item.id)
                             is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
                         }
                     },

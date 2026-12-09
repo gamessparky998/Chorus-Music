@@ -194,7 +194,7 @@ fun LockscreenClock(
                 }
                 val clampedIosScale = iosScale.coerceIn(0.7f, 1.4f)
                 val clampedIosHeight = iosHeightScale.coerceIn(0.7f, 1.6f)
-                val clampedIosWidth = iosWidthScale.coerceIn(0.7f, 1.5f)
+                val clampedIosWidth = iosWidthScale.coerceIn(0.7f, 1.25f)
                 val clampedIosSpacing = iosSpacingSp.coerceIn(-6f, 8f)
                 val clampedIosNumWidth = iosNumberWidth.coerceIn(0.65f, 1.45f)
 
@@ -299,7 +299,7 @@ fun LockscreenClock(
                     ),
                     textAlign = textAlign,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = (0.88f * customWidthScale).coerceIn(0.6f, 1.5f)
+                        scaleX = (0.88f * customWidthScale).coerceIn(0.6f, 1.25f)
                         scaleY = (1.18f * customHeightScale).coerceIn(0.75f, 1.75f)
                         transformOrigin = TransformOrigin(0f, 0.5f)
                     }
@@ -364,7 +364,7 @@ fun LockscreenClock(
                     numberWidthFactor = numW,
                     previewScaleFactor = previewScaleFactor,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = customWidthScale.coerceIn(0.7f, 1.5f)
+                        scaleX = customWidthScale.coerceIn(0.7f, 1.25f)
                         scaleY = customHeightScale.coerceIn(0.7f, 1.6f)
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     },
@@ -394,7 +394,7 @@ fun LockscreenClock(
                     numberWidthFactor = numW,
                     previewScaleFactor = previewScaleFactor,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = customWidthScale.coerceIn(0.7f, 1.5f)
+                        scaleX = customWidthScale.coerceIn(0.7f, 1.25f)
                         scaleY = customHeightScale.coerceIn(0.7f, 1.6f)
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     },
@@ -465,7 +465,7 @@ fun LockscreenClock(
                     numberWidthFactor = numW,
                     previewScaleFactor = previewScaleFactor,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = customWidthScale.coerceIn(0.7f, 1.5f)
+                        scaleX = customWidthScale.coerceIn(0.7f, 1.25f)
                         scaleY = customHeightScale.coerceIn(0.7f, 1.6f)
                         transformOrigin = TransformOrigin(pivotX, 0.5f)
                     }
@@ -693,7 +693,7 @@ private fun IosLiquidGlassClockText(
                         } else {
                             1f
                         }
-                        val effScaleX = (scaleXFactor * fitRatio).coerceIn(0.55f, 1.5f)
+                        val effScaleX = (scaleXFactor * fitRatio).coerceIn(0.55f, 1.25f)
                         val effScaleY = (scaleYFactor * fitRatio).coerceIn(0.55f, 1.6f)
                         effectiveScales[0] = effScaleX
                         effectiveScales[1] = effScaleY

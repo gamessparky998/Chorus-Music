@@ -21,6 +21,24 @@ class ChartsViewModel @Inject constructor() : ViewModel() {
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
+
+    fun refresh() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                _error.value = null
+                YouTube.getChartsPage()
+                    .onSuccess { page -> _chartsPage.value = page }
+                    .onFailure { e -> _error.value = "Failed to load charts: ${e.message}" }
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
     fun loadCharts() {
         viewModelScope.launch {
             _isLoading.value = true

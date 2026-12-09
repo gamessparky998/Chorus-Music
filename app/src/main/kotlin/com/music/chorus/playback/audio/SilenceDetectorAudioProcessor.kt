@@ -346,7 +346,7 @@ class SilenceDetectorAudioProcessor(
             // Singing vs. spoken dialogue heuristic: singing has sustained vowel continuity + musical bed (<250 Hz)
             val hasMusicalBed = smoothedBassRms >= 0.09f || smoothedFullRms > smoothedFormantRms * 1.15f
             val vowelSteady = smoothedFormantRms >= 0.10f && fastVocalEnv <= slowVocalEnv * 1.45f
-            val neuralSingingOk = !neuralLive || neuralProb >= 0.42f
+            val neuralSingingOk = !neuralLive || neuralProb >= 0.25f || confidence >= 0.55f
             if (VocalEnergyMonitor.isVocalActive && neuralSingingOk && (hasMusicalBed || vowelSteady)) {
                 singingHoldMs = (singingHoldMs + bufferMs).coerceAtMost(2_000f)
                 if (singingHoldMs >= 260f) {
@@ -451,6 +451,7 @@ class SilenceDetectorAudioProcessor(
         outputBuffer = EMPTY_BUFFER
         inputEnded = false
         clearSilenceState()
+        resetVocalFilters()
     }
 
     @Deprecated("Deprecated in AudioProcessor")

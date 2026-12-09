@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens.search
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -116,6 +118,13 @@ fun OnlineSearchScreen(
     val coroutineScope = rememberCoroutineScope()
     val viewState by viewModel.viewState.collectAsState()
 
+    LaunchedEffect(viewState.items) {
+        val songIds = viewState.items.filterIsInstance<SongItem>().take(4).map { it.id }
+        if (songIds.isNotEmpty()) {
+            playerConnection.prewarmTracks(songIds)
+        }
+    }
+
     val lazyListState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
@@ -224,8 +233,8 @@ fun OnlineSearchScreen(
                                     )
                                 }
                             }
-                            "ALBUM" -> navController.navigate("album/${history.entityId}")
-                            "ARTIST" -> navController.navigate("artist/${history.entityId}")
+                            "ALBUM" -> navController.navigateToAlbum(history.entityId)
+                            "ARTIST" -> navController.navigateToArtist(history.entityId)
                             "PLAYLIST" -> navController.navigate("online_playlist/${history.entityId}")
                         }
                         onDismiss()
@@ -429,11 +438,11 @@ fun OnlineSearchScreen(
                                     }
                                 }
                                 is AlbumItem -> {
-                                    navController.navigate("album/${item.id}")
+                                    navController.navigateToAlbum(item.id)
                                     onDismiss()
                                 }
                                 is ArtistItem -> {
-                                    navController.navigate("artist/${item.id}")
+                                    navController.navigateToArtist(item.id)
                                     onDismiss()
                                 }
                                 is PlaylistItem -> {

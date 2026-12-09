@@ -123,8 +123,8 @@ import pushkar.chorus.music.LocalDatabase
 import pushkar.chorus.music.LocalPlayerConnection
 import pushkar.chorus.music.constants.FullScreenLyricsKey
 import pushkar.chorus.music.constants.LyricsClickKey
-import pushkar.chorus.music.constants.LyricsLineToWordSyncKey
-import pushkar.chorus.music.constants.LyricsPlainTextToTtmlKey
+import pushkar.chorus.music.constants.LyricsConvertedSyllableKey
+import pushkar.chorus.music.constants.LyricsConvertedSyncedKey
 import pushkar.chorus.music.constants.LyricsGlowEffectKey
 import pushkar.chorus.music.constants.LyricsRomanizeAsMainKey
 import pushkar.chorus.music.constants.LyricsRomanizeBelarusianKey
@@ -441,10 +441,10 @@ fun SyncedLyricsView(
     val sponsorSegments by playerConnection.sponsorSegments.collectAsState()
     val lyricsBlur by rememberPreference(LyricsStandardBlurKey, true)
     val lyricsGlow = lyricsBlur
-    val clickToSeek by rememberPreference(LyricsClickKey, true)
-    val autoScroll by rememberPreference(LyricsScrollKey, true)
-    val lineToWordSync by rememberPreference(LyricsLineToWordSyncKey, true)
-    val plainTextToTtml by rememberPreference(LyricsPlainTextToTtmlKey, true)
+    val clickToSeek = true
+    val autoScroll = true
+    val convertedSyllable by rememberPreference(LyricsConvertedSyllableKey, false)
+    val convertedSynced by rememberPreference(LyricsConvertedSyncedKey, false)
     val neuralForcedAlignment by rememberPreference(NeuralForcedAlignmentKey, true)
     val (fullScreenLyrics, onFullScreenLyricsChange) = rememberPreference(FullScreenLyricsKey, true)
     val (romanizationEnabled, onRomanizationEnabledChange) = rememberPreference(LyricsRomanizeEnabledKey, true)
@@ -466,20 +466,23 @@ fun SyncedLyricsView(
     val effectiveRomanization = romanizationEnabled && trackRomanizeEnabled
 
     val trackDurationMs = ((currentSong?.song?.duration ?: 0) * 1000L).coerceAtLeast(0L)
-    var lines by remember(rawLyrics, lineToWordSync, plainTextToTtml, trackDurationMs) {
-        val base = parseChorusLyricsToSynced(rawLyrics)
-        val withWords = when {
-            plainTextToTtml && PlainTextToTtmlConverter.isPlainTextOnly(base) ->
-                PlainTextToTtmlConverter.convertToTtmlLines(rawLyrics, trackDurationMs)
-            lineToWordSync -> LrcToTtmlConverter.convertToTtmlLines(base)
-            else -> base
-        }
-        mutableStateOf(withWords.withInstrumentalGaps())
+    val sponsorIntroEndMs = remember(sponsorSegments) {
+        sponsorSegments
+            .filter { (it.category == "music_offtopic" || it.category == "intro") && it.segment.size >= 2 && it.segment[0] <= 2.5f }
+            .maxOfOrNull { (it.segment[1] * 1000f).toLong() }
+            ?: 0L
     }
-    val isConvertedLineSynced = remember(rawLyrics, lineToWordSync, plainTextToTtml) {
+    var lines by remember(rawLyrics, convertedSyllable, convertedSynced, trackDurationMs, sponsorIntroEndMs) {
         val base = parseChorusLyricsToSynced(rawLyrics)
-        (lineToWordSync && base.any { !it.isGap && !it.isWordSynced }) ||
-            (plainTextToTtml && PlainTextToTtmlConverter.isPlainTextOnly(base))
+        val resolved = PlainTextToTtmlConverter.resolveLines(
+            rawText = rawLyrics,
+            base = base,
+            trackDurationMs = trackDurationMs,
+            convertedSyllable = convertedSyllable,
+            convertedSynced = convertedSynced,
+            introOffsetMs = sponsorIntroEndMs,
+        )
+        mutableStateOf(resolved.withInstrumentalGaps())
     }
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     val hasNonLatin = remember(lines) {
@@ -680,15 +683,10 @@ fun SyncedLyricsView(
     var lastSampledAt by remember { mutableStateOf(0.0) }
     var discontinuity by remember { mutableLongStateOf(0L) }
     var liveEndingFinished by remember(currentSong?.song?.id, rawLyrics) { mutableStateOf(false) }
-    var autoVocalOffsetMs by remember(currentSong?.song?.id, rawLyrics) { mutableLongStateOf(0L) }
-    var liveMicroWarpMs by remember(currentSong?.song?.id, rawLyrics) { mutableLongStateOf(0L) }
-    var vocalStartedForTrack by remember(currentSong?.song?.id, rawLyrics) { mutableStateOf(false) }
-    var vocalOnsetStartMs by remember(currentSong?.song?.id, rawLyrics) { mutableStateOf<Double?>(null) }
-    var midGapHoldStartMs by remember(currentSong?.song?.id, rawLyrics) { mutableStateOf<Long?>(null) }
     var pendingSeekTargetMs by remember(currentSong?.song?.id, rawLyrics) { mutableStateOf<Long?>(null) }
     var pendingSeekSetAtMs by remember(currentSong?.song?.id, rawLyrics) { mutableStateOf(0.0) }
 
-    LaunchedEffect(currentSong?.song?.id, rawLyrics, neuralForcedAlignment, lineToWordSync, plainTextToTtml) {
+    LaunchedEffect(currentSong?.song?.id, rawLyrics, neuralForcedAlignment, convertedSyllable, convertedSynced) {
         VocalEnergyMonitor.resetTrackState()
         if (neuralForcedAlignment) {
             if (!NeuralVocalAligner.isModelDownloaded(context.filesDir)) {
@@ -700,17 +698,21 @@ fun SyncedLyricsView(
         if (neuralForcedAlignment && mediaUri?.scheme == "file") {
             val path = mediaUri.path
             if (!path.isNullOrBlank() && NeuralVocalAligner.isModelDownloaded(context.filesDir)) {
-                val isPlain = plainTextToTtml &&
-                    PlainTextToTtmlConverter.isPlainTextOnly(parseChorusLyricsToSynced(rawLyrics))
-                val aligned = if (isPlain) {
-                    PlainTextToTtmlConverter.alignPlainTextWithAudio(
-                        filesDir = context.filesDir,
-                        audioPath = path,
-                        rawText = rawLyrics,
-                        trackDurationMs = trackDurationMs,
-                    )
-                } else {
-                    NeuralVocalAligner.alignFileLines(context.filesDir, path, lines)
+                val isPlain = PlainTextToTtmlConverter.isPlainTextOnly(parseChorusLyricsToSynced(rawLyrics))
+                val aligned = when {
+                    isPlain && (convertedSyllable || convertedSynced) -> {
+                        PlainTextToTtmlConverter.alignPlainTextWithAudio(
+                            filesDir = context.filesDir,
+                            audioPath = path,
+                            rawText = rawLyrics,
+                            trackDurationMs = trackDurationMs,
+                            wordByWord = convertedSyllable,
+                        )
+                    }
+                    !isPlain && lines.any { it.isWordSynced } -> {
+                        NeuralVocalAligner.alignFileLines(context.filesDir, path, lines)
+                    }
+                    else -> lines
                 }
                 if (aligned !== lines && aligned.isNotEmpty()) {
                     lines = aligned.withInstrumentalGaps()
@@ -719,9 +721,9 @@ fun SyncedLyricsView(
         }
     }
 
-    DisposableEffect(currentSong?.song?.id, rawLyrics, lineToWordSync, plainTextToTtml) {
+    DisposableEffect(currentSong?.song?.id, rawLyrics, convertedSyllable, convertedSynced) {
         onDispose {
-            if ((lineToWordSync || plainTextToTtml) && lines.any { it.isWordSynced }) {
+            if (convertedSyllable && lines.any { it.isWordSynced }) {
                 LrcToTtmlConverter.saveCachedTtml(context.cacheDir, currentSong?.song?.id, rawLyrics.hashCode(), lines)
             }
         }
@@ -739,7 +741,7 @@ fun SyncedLyricsView(
     val offsetMs = (currentSong?.song?.lyricsOffset ?: 0).toLong()
     val firstLyricMs = remember(lines) { lines.firstOrNull { !it.isGap }?.timeMs ?: 0L }
 
-    LaunchedEffect(showLyrics, rawLyrics, lineToWordSync) {
+    LaunchedEffect(showLyrics, rawLyrics, convertedSyllable, convertedSynced) {
         if (!showLyrics) return@LaunchedEffect
         lastSampledAt = 0.0
         while (isActive) {
@@ -752,142 +754,24 @@ fun SyncedLyricsView(
                 val nowNanos = if (abs(sysNanos - frameNanos) < SAME_CLOCK_NANOS) frameNanos else sysNanos
                 val nowMs = nowNanos / 1_000_000.0
 
-                // Smart video-intro & mid-video instrumental break detection for all TTML & converted lines
-                val userJumped = abs(baseRawPos + autoVocalOffsetMs - lastPos) > 1_000L ||
-                    baseRawPos + autoVocalOffsetMs < lastPos - 50L
-                if (userJumped) {
-                    if (baseRawPos < lastPos - 50L) {
-                        autoVocalOffsetMs = 0L
-                        liveMicroWarpMs = 0L
-                    }
-                    if (baseRawPos > firstLyricMs + 300L) {
-                        vocalStartedForTrack = true
-                        vocalOnsetStartMs = null
-                        midGapHoldStartMs = null
-                        liveEndingFinished = false
-                    }
-                }
-
-                val maxIntroShiftMs = if (expectedVideoExtraMs > 0L) {
-                    (expectedVideoExtraMs + 15_000L).coerceAtMost(120_000L)
-                } else {
-                    120_000L
-                }
                 val inSponsorIntro = sponsorSegments.any { seg ->
                     (seg.category == "music_offtopic" || seg.category == "intro") &&
+                        seg.segment.size >= 2 &&
                         basePos >= (seg.segment[0] * 1000f).toLong() &&
                         basePos < (seg.segment[1] * 1000f).toLong()
                 }
-                var rawPos = (baseRawPos + autoVocalOffsetMs).coerceAtLeast(0L)
-                if (!vocalStartedForTrack && firstLyricMs > 0L && latestIsPlaying && inSponsorIntro &&
-                    !(VocalEnergyMonitor.isLive(nowNanos) && VocalEnergyMonitor.isSingingActive)
-                ) {
-                    // Inside a SponsorBlock non-music/talking intro: keep lyrics held on 3-dot intro until singing starts
-                    vocalOnsetStartMs = null
-                    if (baseRawPos >= firstLyricMs - 150L) {
-                        rawPos = (firstLyricMs - 150L).coerceAtLeast(0L)
-                    }
-                } else if (!vocalStartedForTrack && firstLyricMs > 0L && latestIsPlaying && VocalEnergyMonitor.isLive(nowNanos)) {
-                    if (VocalEnergyMonitor.isSingingActive) {
-                        val onsetStart = vocalOnsetStartMs ?: nowMs.also { vocalOnsetStartMs = it }
-                        if (nowMs - onsetStart >= 280.0 || baseRawPos < firstLyricMs - 150L) {
-                            vocalStartedForTrack = true
-                            vocalOnsetStartMs = null
-                            val introShift = baseRawPos - firstLyricMs
-                            if (introShift > 600L) {
-                                autoVocalOffsetMs = -introShift.coerceIn(0L, maxIntroShiftMs)
-                                rawPos = (baseRawPos + autoVocalOffsetMs).coerceAtLeast(0L)
-                                discontinuity++
-                            }
-                        } else if (baseRawPos >= firstLyricMs - 150L) {
-                            rawPos = (firstLyricMs - 150L).coerceAtLeast(0L)
-                        }
-                    } else {
-                        vocalOnsetStartMs = null
-                        if (baseRawPos >= firstLyricMs - 150L) {
-                            // Hold on the 3-dot instrumental/dialogue intro until sustained singing begins
-                            rawPos = (firstLyricMs - 150L).coerceAtLeast(0L)
-                        }
-                    }
-                } else if (vocalStartedForTrack && !VocalEnergyMonitor.isSingingActive &&
-                    (baseRawPos + autoVocalOffsetMs) < firstLyricMs + 3_000L && autoVocalOffsetMs < -1_200L &&
-                    VocalEnergyMonitor.isLive(nowNanos)
-                ) {
-                    // Re-arm if an early spoken dialogue burst dropped back to silence/instrumental
-                    vocalStartedForTrack = false
-                    vocalOnsetStartMs = null
-                    autoVocalOffsetMs = 0L
-                } else if (vocalStartedForTrack && latestIsPlaying && VocalEnergyMonitor.isLive(nowNanos)) {
-                    val curIdx = activeLyricRows(lines, rawPos).firstOrNull() ?: -1
-                    val curLine = lines.getOrNull(curIdx)
-                    val nextVocal = lines.getOrNull(curIdx + 1)?.takeIf { !it.isGap }
-                    if (curLine?.isGap == true && nextVocal != null && rawPos >= nextVocal.timeMs - 150L) {
-                        if (!VocalEnergyMonitor.isSingingActive) {
-                            vocalOnsetStartMs = null
-                            if (midGapHoldStartMs == null) {
-                                midGapHoldStartMs = baseRawPos
-                            }
-                            rawPos = (nextVocal.timeMs - 150L).coerceAtLeast(0L)
-                        } else {
-                            val onsetStart = vocalOnsetStartMs ?: nowMs.also { vocalOnsetStartMs = it }
-                            val holdAt = midGapHoldStartMs
-                            if (nowMs - onsetStart >= 240.0 && holdAt != null) {
-                                val extraBreak = (baseRawPos - holdAt).coerceIn(0L, 90_000L)
-                                if (extraBreak > 450L) {
-                                    autoVocalOffsetMs -= extraBreak
-                                    rawPos = (baseRawPos + autoVocalOffsetMs).coerceAtLeast(0L)
-                                    discontinuity++
-                                }
-                                midGapHoldStartMs = null
-                                vocalOnsetStartMs = null
-                            } else if (holdAt != null) {
-                                rawPos = (nextVocal.timeMs - 150L).coerceAtLeast(0L)
-                            }
-                        }
-                    } else if (curLine?.isGap != true) {
-                        midGapHoldStartMs = null
-                        val neuralLive = NeuralVocalAligner.isLiveNeuralActive(nowNanos)
-                        val neuralProb = if (neuralLive) NeuralVocalAligner.currentLiveProb() else -1f
-                        val isSingingNow = if (neuralLive) neuralProb >= 0.35f else VocalEnergyMonitor.isSingingActive
-                        val isSustainedNow = VocalEnergyMonitor.isSustainedNote || (neuralLive && neuralProb >= 0.60f)
-
-                        if (isConvertedLineSynced && curLine != null) {
-                            when {
-                                // Mid-line or onset vocal silence: hold sweep instead of forcing through pauses
-                                !isSingingNow && rawPos < curLine.endMs - 150L -> {
-                                    liveMicroWarpMs = (liveMicroWarpMs - 14L).coerceAtLeast(-2_500L)
-                                }
-                                // Sustained vocal hold / long take: slow sweep to stay locked on held notes
-                                isSingingNow && isSustainedNow && rawPos < curLine.endMs - 180L -> {
-                                    liveMicroWarpMs = (liveMicroWarpMs - 6L).coerceAtLeast(-2_500L)
-                                }
-                                // Singing resumed: catch up smoothly toward LRC baseline
-                                liveMicroWarpMs < 0L -> {
-                                    liveMicroWarpMs = (liveMicroWarpMs + 10L).coerceAtMost(0L)
-                                }
-                            }
-                        } else if (curLine != null && (rawPos - curLine.timeMs) in -140L..280L && !isSingingNow) {
-                            liveMicroWarpMs = (liveMicroWarpMs - 4L).coerceAtLeast(-180L)
-                        } else if (curLine != null && isSustainedNow && rawPos < curLine.endMs - 220L) {
-                            liveMicroWarpMs = (liveMicroWarpMs - 2L).coerceAtLeast(-120L)
-                        } else if (liveMicroWarpMs < 0L) {
-                            liveMicroWarpMs = (liveMicroWarpMs + 4L).coerceAtMost(0L)
-                        }
-                    } else if (liveMicroWarpMs < 0L) {
-                        liveMicroWarpMs = (liveMicroWarpMs + 24L).coerceAtMost(0L)
-                    }
-                } else if (liveMicroWarpMs != 0L) {
-                    liveMicroWarpMs = if (liveMicroWarpMs < 0L) (liveMicroWarpMs + 4L).coerceAtMost(0L) else (liveMicroWarpMs - 4L).coerceAtLeast(0L)
+                var rawPos = baseRawPos.coerceAtLeast(0L)
+                if (firstLyricMs > 0L && latestIsPlaying && inSponsorIntro && baseRawPos >= firstLyricMs - 150L) {
+                    // Inside a verified SponsorBlock non-music/intro segment: hold on 3-dot intro until the segment ends
+                    rawPos = (firstLyricMs - 150L).coerceAtLeast(0L)
                 }
-                rawPos = (rawPos + liveMicroWarpMs).coerceAtLeast(0L)
 
                 val gatedSeekTarget = pendingSeekTargetMs
                 if (gatedSeekTarget != null) {
                     val playerReady = playerConnection.player.playbackState == androidx.media3.common.Player.STATE_READY
                     val audioReachedLine = baseRawPos >= gatedSeekTarget - 40L
-                    val voiceLiveOrReady = !VocalEnergyMonitor.isLive(nowNanos) || VocalEnergyMonitor.isSingingActive
                     val timedOut = nowMs - pendingSeekSetAtMs >= 450.0
-                    if ((playerReady && audioReachedLine && voiceLiveOrReady) || timedOut) {
+                    if ((playerReady && audioReachedLine) || timedOut) {
                         pendingSeekTargetMs = null
                         rawPos = maxOf(rawPos, gatedSeekTarget)
                         discontinuity++
@@ -1191,10 +1075,6 @@ fun SyncedLyricsView(
                                     }
                                     val nowMs = System.nanoTime() / 1_000_000.0
                                     val preSplashMs = (line.timeMs - 1L).coerceAtLeast(0L)
-                                    autoVocalOffsetMs = 0L
-                                    liveMicroWarpMs = 0L
-                                    vocalOnsetStartMs = null
-                                    midGapHoldStartMs = null
                                     liveEndingFinished = false
                                     pendingSeekTargetMs = line.timeMs
                                     pendingSeekSetAtMs = nowMs

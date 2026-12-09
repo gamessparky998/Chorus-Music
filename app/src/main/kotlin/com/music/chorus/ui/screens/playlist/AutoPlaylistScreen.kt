@@ -322,22 +322,19 @@ fun AutoPlaylistScreen(
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(
-                if (canRefresh) {
-                    Modifier.pullToRefresh(
-                        state = pullRefreshState,
-                        isRefreshing = isRefreshing,
-                        onRefresh = viewModel::refresh
-                    )
-                } else {
-                    Modifier
-                }
-            ),
+        modifier = Modifier.fillMaxSize(),
     ) {
         val needsTopInset = isSearching
         val showCollapsedTitle = state.firstVisibleItemIndex > 0
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            state = pullRefreshState,
+            isRefreshing = isRefreshing,
+            onRefresh = { if (canRefresh) viewModel.refresh() },
+            indicator = {},
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (canRefresh) Modifier else Modifier),
+        ) {
         LazyColumn(
             state = state,
             modifier = Modifier.hazeSource(state = hazeState),
@@ -494,6 +491,7 @@ fun AutoPlaylistScreen(
             scrollState = state,
             headerItems = 2
         )
+        }
 
         val isScrolled by remember {
             androidx.compose.runtime.derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }

@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens.artist
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -295,6 +297,16 @@ fun ArtistScreen(
         val baseInsets = LocalPlayerAwareWindowInsets.current
             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             .asPaddingValues()
+        val isRefreshing by viewModel.isRefreshing.collectAsState()
+        val pullRefreshState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+        pushkar.chorus.music.BindTopRefreshOverlay(pullRefreshState = pullRefreshState, isRefreshing = isRefreshing)
+
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            state = pullRefreshState,
+            isRefreshing = isRefreshing,
+            onRefresh = viewModel::refresh,
+            indicator = {},
+        ) {
         Box(modifier = Modifier.fillMaxSize().hazeSource(state = hazeState)) {
             if (heroThumbnail != null) {
                 Box(
@@ -344,11 +356,14 @@ fun ArtistScreen(
             ) {
             if (artistPage == null && !showLocal) {
                 item(key = "shimmer") {
+                    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+                    val isTablet = configuration.screenWidthDp > 600
+                    val artSizeDp = if (isTablet) 300.dp else configuration.screenWidthDp.dp
                     ShimmerHost {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(290.dp + statusBarTop),
+                                .height(artSizeDp),
                         ) {
                             Spacer(
                                 modifier = Modifier
@@ -357,28 +372,47 @@ fun ArtistScreen(
                                     .background(MaterialTheme.colorScheme.onSurface)
                                     .fadingEdge(
                                         top = 0.dp,
-                                        bottom = 180.dp,
+                                        bottom = 160.dp,
                                     ),
                             )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.BottomCenter)
+                                    .padding(horizontal = 24.dp)
+                                    .padding(bottom = 18.dp)
+                            ) {
+                                TextPlaceholder(
+                                    height = 34.dp,
+                                    modifier = Modifier.fillMaxWidth(0.58f)
+                                )
+                                TextPlaceholder(
+                                    height = 15.dp,
+                                    modifier = Modifier.fillMaxWidth(0.36f)
+                                )
+                            }
                         }
 
-                        Column(
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .padding(horizontal = 24.dp)
+                                .padding(top = 12.dp, bottom = 16.dp)
                         ) {
-                            TextPlaceholder(
-                                height = 34.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.62f)
-                                    .padding(bottom = 8.dp)
-                            )
-                            TextPlaceholder(
-                                height = 15.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.36f)
-                                    .padding(bottom = 12.dp)
-                            )
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                        .clip(CircleShape)
+                                        .shimmer()
+                                        .background(MaterialTheme.colorScheme.onSurface)
+                                )
+                            }
                         }
 
                         // Top Songs section placeholder
@@ -487,7 +521,6 @@ fun ArtistScreen(
                     ArtistHero(
                         thumbnail = thumbnail,
                         artistName = artistName,
-                        topInset = statusBarTop + AppBarHeight * 0.65f,
                         backgroundVideoUrl = backgroundVideoUrl,
                         showArtistBackgroundVideo = showArtistBackgroundVideo,
                         showArtistVideo = showArtistVideo,
@@ -660,7 +693,7 @@ fun ArtistScreen(
                                         modifier = Modifier
                                             .combinedClickable(
                                                 onClick = {
-                                                    navController.navigate("album/${album.id}")
+                                                    navController.navigateToAlbum(album.id)
                                                 },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -786,8 +819,8 @@ fun ArtistScreen(
                                                                     ),
                                                                 )
 
-                                                            is AlbumItem -> navController.navigate("album/${item.id}")
-                                                            is ArtistItem -> navController.navigate("artist/${item.id}")
+                                                            is AlbumItem -> navController.navigateToAlbum(item.id)
+                                                            is ArtistItem -> navController.navigateToArtist(item.id)
                                                             is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
                                                         }
                                                     },
@@ -892,6 +925,7 @@ fun ArtistScreen(
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
                 .align(Alignment.BottomCenter)
         )
+    }
     }
 
     val heroThumbnailForBar = artistPage?.artist?.thumbnail?.takeIf { it.isNotBlank() }

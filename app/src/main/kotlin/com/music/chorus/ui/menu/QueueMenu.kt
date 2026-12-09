@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.menu
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import android.content.Intent
 import android.content.res.Configuration
@@ -159,7 +161,7 @@ fun QueueMenu(
                     modifier = Modifier
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
+                            navController.navigateToArtist(artist.id)
                             showSelectArtistDialog = false
                             playerBottomSheetState.collapseSoft()
                             onDismiss()
@@ -458,7 +460,7 @@ fun QueueMenu(
                                 },
                                 onClick = {
                                     if (mediaMetadata.artists.size == 1) {
-                                        navController.navigate("artist/${mediaMetadata.artists[0].id}")
+                                        navController.navigateToArtist(mediaMetadata.artists[0].id)
                                         playerBottomSheetState.collapseSoft()
                                         onDismiss()
                                     } else {
@@ -487,7 +489,7 @@ fun QueueMenu(
                                     )
                                 },
                                 onClick = {
-                                    navController.navigate("album/${mediaMetadata.album.id}")
+                                    navController.navigateToAlbum(mediaMetadata.album.id)
                                     playerBottomSheetState.collapseSoft()
                                     onDismiss()
                                 }

@@ -101,4 +101,96 @@ class PlainTextToTtmlConverterTest {
         assertTrue("Line 2 should land after 7.3s solo, was ${aligned[1].timeMs}", aligned[1].timeMs >= 7_200L)
         assertFalse(aligned.any { it.isGap })
     }
+
+    @Test
+    fun `convertToSyncedLines and alignWithVocalProbs with wordByWord=false produce line-synced without words`() {
+        val raw = """
+            [Verse 1]
+            First line here (yeah)
+            Second line right after
+        """.trimIndent()
+
+        val synced = PlainTextToTtmlConverter.convertToSyncedLines(raw, trackDurationMs = 60_000L)
+        assertEquals(2, synced.size)
+        assertTrue(synced.all { it.timeMs > 0L && (it.sungUntilMs ?: 0L) > it.timeMs })
+        assertTrue(synced.none { it.isWordSynced })
+        assertNotNull(synced[0].background)
+        assertFalse(synced[0].background?.isWordSynced == true)
+
+        val parsed = PlainTextToTtmlConverter.extractSingableLines(raw)
+        val probs = FloatArray(300) { idx -> if (idx in 50..250) 0.9f else 0.02f }
+        val alignedSynced = PlainTextToTtmlConverter.alignWithVocalProbs(
+            parsed,
+            probs,
+            frameMs = 32f,
+            wordByWord = false,
+        )
+        assertEquals(2, alignedSynced.size)
+        assertTrue(alignedSynced.all { it.timeMs > 0L })
+        assertTrue(alignedSynced.none { it.isWordSynced })
+    }
+
+    @Test
+    fun `resolveLines respects Converted syllable and Converted synced toggles across all lyric types`() {
+        val plainRaw = "First plain line\nSecond plain line"
+        val plainBase = parseChorusLyricsToSynced(plainRaw)
+
+        // Plain text + Converted syllable ON -> word-by-word
+        val plainSyllable = PlainTextToTtmlConverter.resolveLines(
+            plainRaw, plainBase, 60_000L, convertedSyllable = true, convertedSynced = false
+        )
+        assertTrue(plainSyllable.all { it.timeMs > 0L && it.isWordSynced })
+
+        // Plain text + Converted syllable OFF + Converted synced ON -> line-synced (no word-by-word)
+        val plainLineSynced = PlainTextToTtmlConverter.resolveLines(
+            plainRaw, plainBase, 60_000L, convertedSyllable = false, convertedSynced = true
+        )
+        assertTrue(plainLineSynced.all { it.timeMs > 0L && !it.isWordSynced })
+
+        // Plain text + both OFF -> plain text (timeMs == 0L, no word-by-word)
+        val plainUntimed = PlainTextToTtmlConverter.resolveLines(
+            plainRaw, plainBase, 60_000L, convertedSyllable = false, convertedSynced = false
+        )
+        assertTrue(plainUntimed.all { it.timeMs == 0L && !it.isWordSynced })
+
+        val lrcRaw = "[00:10.00]First synced line\n[00:15.00]Second synced line"
+        val lrcBase = parseChorusLyricsToSynced(lrcRaw)
+
+        // Line-synced LRC + Converted syllable ON -> word-by-word
+        val lrcSyllable = PlainTextToTtmlConverter.resolveLines(
+            lrcRaw, lrcBase, 60_000L, convertedSyllable = true, convertedSynced = false
+        )
+        assertTrue(lrcSyllable.filter { !it.isGap }.all { it.isWordSynced })
+
+        // Line-synced LRC + Converted syllable OFF (even if Converted synced ON) -> stays line-synced
+        val lrcLineOnly = PlainTextToTtmlConverter.resolveLines(
+            lrcRaw, lrcBase, 60_000L, convertedSyllable = false, convertedSynced = true
+        )
+        assertTrue(lrcLineOnly.filter { !it.isGap }.all { it.timeMs > 0L && !it.isWordSynced })
+
+        // Native word-by-word TTML / Enhanced LRC -> always stays word-by-word even when Converted syllable OFF
+        val nativeRaw = "[00:10.00]<00:10.00>Hello <00:10.50>world\n[00:15.00]<00:15.00>Next <00:15.50>line"
+        val nativeBase = parseChorusLyricsToSynced(nativeRaw)
+        val nativeResolved = PlainTextToTtmlConverter.resolveLines(
+            nativeRaw, nativeBase, 60_000L, convertedSyllable = false, convertedSynced = false
+        )
+        assertTrue(nativeResolved.filter { !it.isGap }.all { it.isWordSynced })
+    }
+
+    @Test
+    fun `LrcToTtmlConverter preserves LRC line timestamps and introOffsetMs shifts plain-text start`() {
+        val lrcRaw = "[00:12.34]First line\n[00:17.50]Second line"
+        val lrcBase = parseChorusLyricsToSynced(lrcRaw).filter { !it.isGap }
+        val converted = LrcToTtmlConverter.convertToTtmlLines(lrcBase)
+        assertEquals(12_340L, converted[0].timeMs)
+        assertEquals(17_500L, converted[1].timeMs)
+        assertEquals(12_340L, converted[0].words.first().startMs)
+
+        val plainWithIntro = PlainTextToTtmlConverter.convertToTtmlLines(
+            "Line one\nLine two",
+            trackDurationMs = 120_000L,
+            introOffsetMs = 22_000L,
+        )
+        assertTrue(plainWithIntro.first().timeMs >= 22_000L)
+    }
 }

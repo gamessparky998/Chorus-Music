@@ -90,7 +90,13 @@ internal class PlayerArtworkDock(
         if (fullBleedCoordinates === coordinates) fullBleedCoordinates = null
     }
 
-    fun isTransitioning(): Boolean = currentPose() != null
+    fun isTransitioning(): Boolean {
+        val fraction = progress().coerceIn(0f, 1f)
+        if (fraction <= 0f || fraction >= 1f) return false
+        val hasMini = miniCoordinates?.isAttached == true || miniBounds != null
+        val hasPlayer = (if (fullBleedTarget) fullBleedCoordinates else cardCoordinates)?.isAttached == true
+        return hasMini && hasPlayer
+    }
 
     fun currentPose(): ArtworkDockPose? {
         val fraction = progress().coerceIn(0f, 1f)
@@ -219,6 +225,14 @@ internal fun PlayerArtworkDockOverlay(
                                 with(density) { dock.cornerRadiusPx(pose).toDp() },
                             )
                             clip = true
+                        }
+                    }
+                    .artworkBottomFade {
+                        val pose = dock.currentPose()
+                        if (pose != null && dock.fullBleedTarget) {
+                            HERO_FADE_FRACTION * pose.fraction
+                        } else {
+                            0f
                         }
                     }
                     .background(Color.Transparent),

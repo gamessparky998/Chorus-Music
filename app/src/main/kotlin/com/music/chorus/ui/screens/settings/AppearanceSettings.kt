@@ -82,7 +82,6 @@ import pushkar.chorus.music.constants.GridItemsSizeKey
 import pushkar.chorus.music.constants.HidePlayerThumbnailKey
 import pushkar.chorus.music.constants.LibraryFilter
 import pushkar.chorus.music.constants.FullScreenLyricsKey
-import pushkar.chorus.music.constants.LyricsLineToWordSyncKey
 import pushkar.chorus.music.constants.LyricsStandardBlurKey
 import pushkar.chorus.music.constants.LyricsTextPositionKey
 import pushkar.chorus.music.constants.LyricsTextSizeKey
@@ -295,7 +294,7 @@ fun AppearanceSettings(
 
     val (liveCanvasEnabled, onLiveCanvasEnabledChange) = rememberPreference(
         CanvasThumbnailAnimationKey,
-        defaultValue = true,
+        defaultValue = false,
     )
     val (canvasSource, onCanvasSourceChange) = rememberEnumPreference(
         CanvasSourceKey,

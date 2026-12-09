@@ -370,7 +370,7 @@ object MediaMetadataResolver {
             coroutineScope.launch {
                 bottomSheetState.collapseForNavigation()
                 delay(90L)
-                navController.navigate("album/$directAlbumId")
+                navController.navigateToAlbum(directAlbumId)
             }
             return
         }
@@ -382,7 +382,7 @@ object MediaMetadataResolver {
             bottomSheetState.collapseForNavigation()
             delay(90L)
             if (resolvedAlbumId != null) {
-                navController.navigate("album/$resolvedAlbumId")
+                navController.navigateToAlbum(resolvedAlbumId)
             } else {
                 val query = Uri.encode(cleanQueryTitle(mediaMetadata.title))
                 navController.navigate("search/$query")
@@ -405,7 +405,7 @@ object MediaMetadataResolver {
             coroutineScope.launch {
                 bottomSheetState.collapseForNavigation()
                 delay(90L)
-                navController.navigate("artist/$directId")
+                navController.navigateToArtist(directId)
             }
             return
         }
@@ -426,7 +426,7 @@ object MediaMetadataResolver {
             bottomSheetState.collapseForNavigation()
             delay(90L)
             if (matchedId != null) {
-                navController.navigate("artist/$matchedId")
+                navController.navigateToArtist(matchedId)
             } else if (artistName.isNotBlank()) {
                 navController.navigate("search/${Uri.encode(artistName)}")
             }

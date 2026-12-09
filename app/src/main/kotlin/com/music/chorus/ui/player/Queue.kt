@@ -3,6 +3,7 @@
 package pushkar.chorus.music.ui.player
 
 import android.annotation.SuppressLint
+import pushkar.chorus.music.ui.utils.rememberIsForeground
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -280,8 +281,9 @@ fun Queue(
     }
     var sleepTimerTimeLeft by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(sleepTimerEnabled) {
-        if (sleepTimerEnabled) {
+    val isForeground = rememberIsForeground()
+    LaunchedEffect(sleepTimerEnabled, isForeground) {
+        if (sleepTimerEnabled && isForeground) {
             while (isActive) {
                 sleepTimerTimeLeft = if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
                     playerConnection.player.duration - playerConnection.player.currentPosition
@@ -297,7 +299,7 @@ fun Queue(
         state = state,
         modifier = modifier,
         background = {
-            Box(Modifier.fillMaxSize().background(Color.Unspecified))
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)))
         },
         collapsedContent = {
 

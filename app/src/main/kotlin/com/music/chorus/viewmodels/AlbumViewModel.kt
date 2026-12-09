@@ -10,6 +10,7 @@ import pushkar.chorus.music.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,7 +23,7 @@ import javax.inject.Inject
 class AlbumViewModel
 @Inject
 constructor(
-    database: MusicDatabase,
+    private val database: MusicDatabase,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     val albumId = savedStateHandle.get<String>("albumId")!!
@@ -35,6 +36,9 @@ constructor(
     var releasesForYou = MutableStateFlow<List<AlbumItem>>(emptyList())
     var description = MutableStateFlow<String?>(null)
     var descriptionRuns = MutableStateFlow<List<com.music.innertube.models.Run>?>(null)
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -55,9 +59,26 @@ constructor(
                     database.transaction { insert(cachedPage) }
                 }
             }
-            val album = existingAlbum ?: database.album(albumId).first()
-            YouTube
-                .album(albumId)
+            fetchAlbum(existingAlbum)
+        }
+    }
+
+    fun refresh() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                fetchAlbum(database.album(albumId).first())
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    private suspend fun fetchAlbum(existingAlbum: pushkar.chorus.music.db.entities.Album? = null) {
+        val album = existingAlbum ?: database.album(albumId).first()
+        YouTube
+            .album(albumId)
                 .onSuccess {
                     pushkar.chorus.music.ui.utils.MediaMetadataResolver.putCachedAlbumPage(albumId, it)
                     playlistId.value = it.album.playlistId
@@ -132,6 +153,5 @@ constructor(
                         }
                     }
                 }
-        }
     }
 }

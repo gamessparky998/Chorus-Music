@@ -158,52 +158,6 @@ fun rememberArtworkMesh(
     return liveMesh ?: stillMesh
 }
 
-/**
- * Computes a live `0f..1f` beat pulse synced to [BeatInfoEntity] (or a gentle
- * 110 BPM fallback when [BeatInfoEntity] is unavailable) while [isPlaying] && [enabled].
- */
-@Composable
-fun rememberBeatPulseState(
-    songId: String?,
-    isPlaying: Boolean,
-    enabled: Boolean,
-    positionProvider: () -> Long,
-    beatInfoLoader: suspend (String) -> pushkar.chorus.music.db.entities.BeatInfoEntity?,
-): State<Float> {
-    var beatInfo by remember(songId) {
-        mutableStateOf<pushkar.chorus.music.db.entities.BeatInfoEntity?>(null)
-    }
-    LaunchedEffect(songId, enabled) {
-        if (songId.isNullOrBlank() || !enabled) {
-            beatInfo = null
-            return@LaunchedEffect
-        }
-        beatInfo = withContext(Dispatchers.IO) {
-            runCatching { beatInfoLoader(songId) }.getOrNull()
-        }
-    }
-    val currentPositionProvider by rememberUpdatedState(positionProvider)
-    val pulse = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying, enabled, beatInfo) {
-        if (!isPlaying || !enabled) {
-            pulse.floatValue = 0f
-            return@LaunchedEffect
-        }
-        val bpm = beatInfo?.bpm?.takeIf { it in 40f..220f } ?: 110f
-        val offsetMs = beatInfo?.firstBeatOffsetMs ?: 0L
-        val periodMs = 60_000f / bpm
-        val amplitude = if (beatInfo != null) 1f else 0.45f
-        while (isActive) {
-            withFrameMillis {
-                val posMs = currentPositionProvider().coerceAtLeast(0L) - offsetMs
-                val phase = (((posMs % periodMs) + periodMs) % periodMs) / periodMs
-                pulse.floatValue = exp(-phase * 4.2f) * amplitude
-            }
-        }
-    }
-    return pulse
-}
-
 private fun isLikelyBlackFrame(bitmap: Bitmap): Boolean {
     val w = bitmap.width
     val h = bitmap.height
@@ -293,8 +247,7 @@ private const val AMBIENT_MESH_AGSL = """
  * Renders the [ArtworkMesh] backdrop with continuous ambient fluid motion:
  * - Row 0 (the artwork's bottom edge) is stretched from `y = 0` down to [seamY]
  *   so the background emerges seamlessly from the cover's bottom edge.
- * - Below [seamY], the 32x32 mesh drifts, swirls organically, and pulses with
- *   [beatPulse] (AGSL [RuntimeShader] on API 33+, smooth Canvas transform fallback below).
+ * - Below [seamY], the 32x32 mesh drifts and swirls organically.
  * - Smoothly blends between still artwork and Live Canvas / Video frames without stepping.
  */
 @Composable
@@ -304,7 +257,6 @@ fun ArtworkMeshBackdrop(
     fadeDurationMs: Int = 900,
     isLiveCanvas: Boolean = false,
     reduceMotion: Boolean = false,
-    beatPulse: () -> Float = { 0f },
     alpha: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
@@ -358,37 +310,6 @@ fun ArtworkMeshBackdrop(
         fade.snapTo(0f)
     }
 
-    val runtimeShader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching { RuntimeShader(AMBIENT_MESH_AGSL) }.getOrNull()
-        } else {
-            null
-        }
-    }
-    val shaderPaint = remember {
-        Paint().apply {
-            isAntiAlias = true
-            isFilterBitmap = true
-        }
-    }
-
-    val baseImg = shown
-    val nextImg = incoming ?: baseImg
-    val shaderA = remember(baseImg) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && baseImg != null) {
-            BitmapShader(baseImg.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        } else {
-            null
-        }
-    }
-    val shaderB = remember(nextImg) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && nextImg != null) {
-            BitmapShader(nextImg.asAndroidBitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        } else {
-            null
-        }
-    }
-
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -396,32 +317,15 @@ fun ArtworkMeshBackdrop(
             .background(FallbackBackdropColor),
     ) {
         val currentSeam = seamY().coerceIn(0f, size.height)
-        val currentBeat = if (reduceMotion) 0f else beatPulse().coerceIn(0f, 1f)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runtimeShader != null && shaderA != null && shaderB != null) {
-            runtimeShader.setInputShader("uTexA", shaderA)
-            runtimeShader.setInputShader("uTexB", shaderB)
-            runtimeShader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
-            runtimeShader.setFloatUniform("uSeamY", currentSeam)
-            runtimeShader.setFloatUniform("uTime", ambientTime)
-            runtimeShader.setFloatUniform("uBlend", if (incoming != null) fade.value else 0f)
-            runtimeShader.setFloatUniform("uMotion", if (reduceMotion) 0f else 1f)
-            runtimeShader.setFloatUniform("uTexSize", MESH_TEX.toFloat())
-            runtimeShader.setFloatUniform("uBeat", currentBeat)
-            shaderPaint.shader = runtimeShader
-            drawIntoCanvas { canvas ->
-                canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, shaderPaint)
-            }
-        } else {
-            val driftX = if (reduceMotion) 0f else sin(ambientTime * 0.35f) * size.width * 0.035f
-            val driftY = if (reduceMotion) 0f else cos(ambientTime * 0.29f) * size.height * 0.025f
-            val driftScale = if (reduceMotion) 1f else 1.08f + currentBeat * 0.035f
-            withTransform({
-                scale(driftScale, driftScale, pivot = center)
-                translate(left = driftX, top = driftY)
-            }) {
-                shown?.let { drawMeshImage(it, currentSeam, 1f) }
-                incoming?.let { drawMeshImage(it, currentSeam, fade.value) }
-            }
+        val driftX = if (reduceMotion) 0f else sin(ambientTime * 0.35f) * size.width * 0.035f
+        val driftY = if (reduceMotion) 0f else cos(ambientTime * 0.29f) * size.height * 0.025f
+        val driftScale = if (reduceMotion) 1f else 1.08f
+        withTransform({
+            scale(driftScale, driftScale, pivot = center)
+            translate(left = driftX, top = driftY)
+        }) {
+            shown?.let { drawMeshImage(it, currentSeam, 1f) }
+            incoming?.let { drawMeshImage(it, currentSeam, fade.value) }
         }
         drawRect(
             brush = Brush.verticalGradient(

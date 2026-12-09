@@ -1,4 +1,6 @@
 package pushkar.chorus.music.ui.screens.search.suggestions
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -163,7 +165,7 @@ class SuggestionsViewModel @Inject constructor() : ViewModel() {
                         searchResult.items.filterIsInstance<ArtistItem>().firstOrNull()
                     if (firstArtist != null) {
                         withContext(Dispatchers.Main) {
-                            navController.navigate("artist/${firstArtist.id}")
+                            navController.navigateToArtist(firstArtist.id)
                         }
                     }
                 }
@@ -178,7 +180,7 @@ class SuggestionsViewModel @Inject constructor() : ViewModel() {
                         searchResult.items.filterIsInstance<com.music.innertube.models.AlbumItem>().firstOrNull()
                     if (firstAlbum != null) {
                         withContext(Dispatchers.Main) {
-                            navController.navigate("album/${firstAlbum.id}")
+                            navController.navigateToAlbum(firstAlbum.id)
                         }
                     }
                 }

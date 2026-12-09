@@ -1,5 +1,6 @@
 package pushkar.chorus.music.viewmodels
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -9,10 +10,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import pushkar.chorus.music.localmedia.LocalSongScanConfig
 import pushkar.chorus.music.db.MusicDatabase
+import pushkar.chorus.music.localmedia.LocalSongScanConfig
 import pushkar.chorus.music.localmedia.LocalSongScanSummary
 import pushkar.chorus.music.localmedia.LocalSongScanner
+import pushkar.chorus.music.localmedia.LocalSongUploadSummary
 import pushkar.chorus.music.utils.reportException
 import javax.inject.Inject
 
@@ -31,6 +33,28 @@ constructor(
         SharingStarted.WhileSubscribed(5_000),
         emptyList(),
     )
+
+    fun uploadFiles(uris: List<Uri>) {
+        if (uris.isEmpty() || _scanState.value.isScanning) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _scanState.value = _scanState.value.copy(isScanning = true, errorMessage = null)
+            runCatching { localSongScanner.importPickedUris(uris) }
+                .onSuccess { summary ->
+                    _scanState.value = LocalSongsScanState(
+                        isScanning = false,
+                        lastUploadSummary = summary,
+                        errorMessage = null,
+                    )
+                }
+                .onFailure { error ->
+                    reportException(error)
+                    _scanState.value = _scanState.value.copy(
+                        isScanning = false,
+                        errorMessage = error.message,
+                    )
+                }
+        }
+    }
 
     fun scanDevice(scanConfig: LocalSongScanConfig = LocalSongScanConfig()) {
         if (_scanState.value.isScanning) return
@@ -58,5 +82,6 @@ constructor(
 data class LocalSongsScanState(
     val isScanning: Boolean = false,
     val lastSummary: LocalSongScanSummary? = null,
+    val lastUploadSummary: LocalSongUploadSummary? = null,
     val errorMessage: String? = null,
 )

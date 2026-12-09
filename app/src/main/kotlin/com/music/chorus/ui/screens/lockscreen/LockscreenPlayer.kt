@@ -259,8 +259,6 @@ fun LockscreenPlayer(
     val artworkBlur by rememberPreference(LockscreenArtworkBlurKey, defaultValue = 0.04f)
     val artworkDim by rememberPreference(LockscreenArtworkDimKey, defaultValue = 0.40f)
     val defaultPlayerTheme by rememberEnumPreference(DefaultPlayerThemeKey, DefaultPlayerTheme.MESH)
-    val defaultFullBleedArt by rememberPreference(DefaultFullBleedArtKey, false)
-    val classicFullBleedArt by rememberPreference(pushkar.chorus.music.constants.ClassicFullBleedArtKey, false)
     val classicBackgroundStyle by rememberEnumPreference(
         pushkar.chorus.music.constants.PlayerBackgroundStyleKey,
         PlayerBackgroundStyle.GRADIENT
@@ -274,9 +272,9 @@ fun LockscreenPlayer(
     val defaultMeshIntensity by rememberPreference(DefaultMeshIntensityKey, 1.0f)
     val defaultBackdropCrossfadeMs by rememberPreference(DefaultBackdropCrossfadeMsKey, 900)
     val reduceDynamicBlur by rememberPreference(ReduceDynamicBlurKey, false)
-    val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, true)
+    val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, false)
     val canvasSource by rememberEnumPreference(CanvasSourceKey, CanvasSource.AUTO)
-    val songFullBleedMode = if (mainPlayerStyle == PlayerStyle.DEFAULT) defaultFullBleedArt else classicFullBleedArt
+    val songFullBleedMode = rawArtworkStyle == PlayerArtworkStyle.FULL_BLEED
 
     val aodEnabled by rememberPreference(LockscreenAodEnabledKey, defaultValue = false)
     val aodTimeoutSeconds by rememberPreference(LockscreenAodTimeoutSecondsKey, defaultValue = 30)
@@ -384,11 +382,6 @@ fun LockscreenPlayer(
         return
     }
 
-    var liveCanvasFrame by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(mediaMetadata?.id, enableCanvasPref) {
-        liveCanvasFrame = null
-    }
-
     val isAmoledAodTarget = isAodActive && aodStyle == LockscreenAodStyle.AMOLED_BLACK
     val isDimmedWallpaperAod = isAodActive && aodStyle == LockscreenAodStyle.IOS_DIMMED
     val aodFadeProgress by animateFloatAsState(
@@ -404,7 +397,6 @@ fun LockscreenPlayer(
         trackId = mediaMetadata?.id,
         artworkUrl = mediaMetadata?.thumbnailUrl,
         isAodActive = isAmoledAodTarget,
-        canvasFrame = if (pauseCanvasForAmoled) null else liveCanvasFrame,
     )
 
     val trackTitle = mediaMetadata?.title ?: stringResource(R.string.music_player)
@@ -482,17 +474,6 @@ fun LockscreenPlayer(
         }
 
         val dimmedBgAlpha = 1f - (1f - aodImageAlpha) * dimmedAodProgress
-        val lockscreenDatabase = pushkar.chorus.music.LocalDatabase.current
-        val beatPulseState = pushkar.chorus.music.ui.player.rememberBeatPulseState(
-            songId = mediaMetadata?.id,
-            isPlaying = isPlaying,
-            enabled = !reduceDynamicBlur &&
-                !isDimmedWallpaperAod &&
-                !isAmoledAodTarget &&
-                defaultPlayerTheme == DefaultPlayerTheme.MESH,
-            positionProvider = { playerConnection.player.currentPosition },
-            beatInfoLoader = { lockscreenDatabase.beatInfo(it) },
-        )
 
         // Background Layer: Matches active Player backdrop + optional Full-Bleed Song Art/Canvas
         Box(modifier = Modifier.fillMaxSize().hazeSource(lockscreenHaze)) {
@@ -512,8 +493,6 @@ fun LockscreenPlayer(
                 fadeDurationMs = defaultBackdropCrossfadeMs,
                 reduceMotion = reduceDynamicBlur || isDimmedWallpaperAod,
                 trackKey = mediaMetadata?.id,
-                canvasFrame = if (pauseCanvasForAmoled) null else liveCanvasFrame,
-                beatPulse = { beatPulseState.value },
                 modifier = bgAlphaModifier,
             )
 
@@ -552,7 +531,6 @@ fun LockscreenPlayer(
                             fallbackUrl = heroCanvas.videoUrl,
                             isPlaying = isPlaying && !pauseCanvasForAmoled,
                             surfaceTag = "lockscreen",
-                            onFrameSampled = { liveCanvasFrame = it },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -711,7 +689,6 @@ fun LockscreenPlayer(
                             aodImageAlpha = dimmedBgAlpha,
                             dimmedColorFilter = if (isDimmedWallpaperAod) dimmedSaturationFilter else null,
                             artSize = stretchedArtSize,
-                            onFrameSampled = { liveCanvasFrame = it },
                         )
                     }
                 }
@@ -889,7 +866,6 @@ internal fun LockscreenStyledArtwork(
     aodImageAlpha: Float,
     dimmedColorFilter: ColorFilter?,
     artSize: androidx.compose.ui.unit.Dp,
-    onFrameSampled: (android.graphics.Bitmap) -> Unit,
 ) {
     val coverStyle = artworkStyle.coverStyle()
     val rotation = rememberCoverRotation(coverStyle, isPlaying)
@@ -961,7 +937,7 @@ internal fun LockscreenStyledArtwork(
                     primaryUrl = canvasArtwork.animated,
                     fallbackUrl = canvasArtwork.videoUrl,
                     isPlaying = isPlaying,
-                    onFrameSampled = onFrameSampled,
+                    surfaceTag = "lockscreen",
                     modifier = Modifier.fillMaxSize(),
                 )
             }

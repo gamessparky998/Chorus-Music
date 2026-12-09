@@ -262,7 +262,7 @@ object LrcToTtmlConverter {
 
         val estimatedMs = (totalWeight * msPerWeight).toLong().coerceIn(minEstimatedMs, 7_200L)
         val phraseFloorMs = if (fillPhrase) {
-            minOf((availableMs * 0.88f).toLong(), (estimatedMs * 1.25f).toLong())
+            minOf((availableMs * 0.72f).toLong(), (estimatedMs * 1.15f).toLong())
         } else {
             300L
         }

@@ -87,8 +87,6 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import pushkar.chorus.music.LocalPlayerConnection
 import pushkar.chorus.music.R
-import pushkar.chorus.music.constants.CropAlbumArtKey
-import pushkar.chorus.music.constants.HidePlayerThumbnailKey
 import pushkar.chorus.music.constants.PlayerBackgroundStyle
 import pushkar.chorus.music.constants.PlayerBackgroundStyleKey
 import pushkar.chorus.music.constants.PlayerHorizontalPadding
@@ -322,6 +320,7 @@ fun Thumbnail(
     artScale: Float = 1f,
     horizontalPadding: Dp = PlayerHorizontalPadding,
     suppressCanvas: Boolean = false,
+    swipeEnabled: Boolean = true,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -332,15 +331,12 @@ fun Thumbnail(
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
 
-    val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
-    val swipeThumbnail = swipeThumbnailPref
-    val hidePlayerThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
-    val cropAlbumArt by rememberPreference(CropAlbumArtKey, true)
+    val swipeThumbnail = true
     val playerBackground by rememberEnumPreference(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyle.GRADIENT
     )
-    val thumbnailCornerRadius by rememberPreference(ThumbnailCornerRadiusKey, defaultValue = 3f)
+    val thumbnailCornerRadius = 16f
 
     val textBackgroundColor = getTextColor(playerBackground)
 
@@ -471,8 +467,8 @@ fun Thumbnail(
                         )
                     }
 
-                    val isScrollEnabled by remember(swipeThumbnail) {
-                        derivedStateOf { swipeThumbnail && isPlayerExpanded() }
+                    val isScrollEnabled by remember(swipeThumbnail, swipeEnabled) {
+                        derivedStateOf { swipeEnabled && swipeThumbnail && isPlayerExpanded() }
                     }
 
                     LazyHorizontalGrid(
@@ -495,8 +491,6 @@ fun Thumbnail(
                             ThumbnailItem(
                                 item = item,
                                 dimensions = dimensions,
-                                hidePlayerThumbnail = hidePlayerThumbnail,
-                                cropAlbumArt = cropAlbumArt,
                                 textBackgroundColor = textBackgroundColor,
                                 playerConnection = playerConnection,
                                 lazyGridState = thumbnailLazyGridState,
@@ -573,8 +567,6 @@ private fun ThumbnailHeader(
 private fun ThumbnailItem(
     item: MediaItem,
     dimensions: ThumbnailDimensions,
-    hidePlayerThumbnail: Boolean,
-    cropAlbumArt: Boolean,
     textBackgroundColor: Color,
     playerConnection: pushkar.chorus.music.playback.PlayerConnection,
     lazyGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
@@ -590,6 +582,7 @@ private fun ThumbnailItem(
     artScale: Float = 1f,
     horizontalPadding: Dp = PlayerHorizontalPadding,
     suppressCanvas: Boolean = false,
+    swipeEnabled: Boolean = true,
 ) {
     val (rawArtworkStyle) = rememberEnumPreference(PlayerArtworkStyleKey, defaultValue = PlayerArtworkStyle.CARD)
     val isDefaultChrome = LocalDefaultChrome.current
@@ -615,7 +608,7 @@ private fun ThumbnailItem(
         fallback = MaterialTheme.colorScheme.primary
     )
 
-    val canvasThumbnailAnimation by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true)
+    val canvasThumbnailAnimation by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = false)
     val dataSaverEnabled by rememberPreference(pushkar.chorus.music.constants.DataSaverEnabledKey, defaultValue = false)
     val (canvasSource) = rememberEnumPreference(CanvasSourceKey, defaultValue = CanvasSource.AUTO)
 
@@ -697,11 +690,26 @@ private fun ThumbnailItem(
         }
 
         val shapeSpins = artworkStyle != PlayerArtworkStyle.VINYL_SLEEVE
+        val dockCornerRadius = when (artworkStyle) {
+            PlayerArtworkStyle.VINYL -> sleeveSize / 2f
+            PlayerArtworkStyle.CLOVER -> sleeveSize * 0.22f
+            else -> dimensions.cornerRadius
+        }
         Box(
             modifier = Modifier
                 .offset(x = sleeveOffsetX)
                 .width(sleeveSize)
                 .aspectRatio(animatedAspect)
+                .then(
+                    if (isCurrentItem && !videoActive) {
+                        Modifier.playerArtworkDockTarget(
+                            dock = artworkDock,
+                            cornerRadius = dockCornerRadius,
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
                 .graphicsLayer {
                     rotationZ = if (videoActive || !shapeSpins || !coverStyle.spins) 0f else rotation.value
                 }
@@ -718,16 +726,6 @@ private fun ThumbnailItem(
                 .graphicsLayer {
                     rotationZ = if (videoActive || coverStyle.artSpinsWithShape || !shapeSpins || !coverStyle.spins) 0f else -rotation.value
                 }
-                .then(
-                    if (isCurrentItem && artworkStyle == PlayerArtworkStyle.CARD && !videoActive) {
-                        Modifier.playerArtworkDockTarget(
-                            dock = artworkDock,
-                            cornerRadius = dimensions.cornerRadius,
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
         ) {
             if (videoAlpha < 0.99f) {
                 Box(
@@ -735,15 +733,11 @@ private fun ThumbnailItem(
                         .fillMaxSize()
                         .graphicsLayer { alpha = 1f - videoAlpha }
                 ) {
-                    if (hidePlayerThumbnail) {
-                        HiddenThumbnailPlaceholder(textBackgroundColor = textBackgroundColor)
-                    } else {
-                        ThumbnailImage(
-                            artworkUri = artworkUriToUse?.resize(1200, 1200),
-                            cropArtwork = cropAlbumArt,
-                            fallbackLocalAudioUri = if (item.mediaId.startsWith("content://")) item.mediaId else null,
-                        )
-                    }
+                    ThumbnailImage(
+                        artworkUri = artworkUriToUse?.resize(1200, 1200),
+                        cropArtwork = true,
+                        fallbackLocalAudioUri = if (item.mediaId.startsWith("content://")) item.mediaId else null,
+                    )
 
                     coverStyle.Decoration(Modifier.fillMaxSize(), accentColor = vinylAccentColor)
                 }
@@ -809,26 +803,6 @@ private fun ThumbnailItem(
                 isPlaying = isPlaying && isCurrentItem,
             )
         }
-    }
-}
-
-@Composable
-private fun HiddenThumbnailPlaceholder(
-    textBackgroundColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_launcher_nobg),
-            contentDescription = stringResource(R.string.hide_player_thumbnail),
-            tint = textBackgroundColor.copy(alpha = 0.7f),
-            modifier = Modifier.size(120.dp)
-        )
     }
 }
 

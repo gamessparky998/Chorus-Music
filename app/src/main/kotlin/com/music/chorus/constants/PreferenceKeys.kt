@@ -434,6 +434,7 @@ enum class PlayerBackgroundStyle {
 
 enum class PlayerArtworkStyle {
     CARD,
+    FULL_BLEED,
     VINYL,
     VINYL_SLEEVE,
     CLOVER,
@@ -462,8 +463,8 @@ val PlayerBackgroundStyleKey = stringPreferencesKey("playerBackgroundStyle")
 val MiniPlayerBackgroundStyleKey = stringPreferencesKey("miniPlayerBackgroundStyle")
 val ReduceDynamicBlurKey = booleanPreferencesKey("reduce_dynamic_blur")
 val ShowLyricsKey = booleanPreferencesKey("showLyrics")
-val LyricsLineToWordSyncKey = booleanPreferencesKey("lyricsLineToWordSync")
-val LyricsPlainTextToTtmlKey = booleanPreferencesKey("lyricsPlainTextToTtml")
+val LyricsConvertedSyllableKey = booleanPreferencesKey("lyricsConvertedSyllable")
+val LyricsConvertedSyncedKey = booleanPreferencesKey("lyricsConvertedSynced")
 val NeuralForcedAlignmentKey = booleanPreferencesKey("neuralForcedAlignment")
 val FullScreenLyricsKey = booleanPreferencesKey("fullScreenLyrics")
 val SwipeLyricsKey = booleanPreferencesKey("swipeLyrics")

@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -43,6 +44,7 @@ fun ChorusSearchField(
     onSubmit: () -> Unit,
     placeholder: String,
     focusRequester: FocusRequester = remember { FocusRequester() },
+    onVoiceClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -104,6 +106,18 @@ fun ChorusSearchField(
                     .clip(CircleShape)
                     .clickable { onQueryChange(TextFieldValue("")) }
                     .padding(4.dp),
+            )
+        } else if (onVoiceClick != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                painter = painterResource(R.drawable.mic),
+                contentDescription = stringResource(R.string.voice_search),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onVoiceClick)
+                    .padding(6.dp),
             )
         }
     }

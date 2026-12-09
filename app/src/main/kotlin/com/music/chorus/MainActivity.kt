@@ -1,4 +1,6 @@
 package pushkar.chorus.music
+import pushkar.chorus.music.ui.utils.navigateToArtist
+import pushkar.chorus.music.ui.utils.navigateToAlbum
 import pushkar.chorus.music.R
 import pushkar.chorus.music.BuildConfig
 import pushkar.chorus.music.ui.screens.settings.RingtoneViewModel
@@ -39,7 +41,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -296,6 +300,7 @@ class MainActivity : ComponentActivity() {
         override fun onServiceDisconnected(name: ComponentName?) {
             playerConnection?.dispose()
             playerConnection = null
+            isServiceBound = false
         }
     }
 
@@ -322,14 +327,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (isServiceBound) {
-            try {
-                unbindService(serviceConnection)
-            } catch (_: Exception) {}
-            isServiceBound = false
-        }
-        playerConnection?.dispose()
-        playerConnection = null
         IconUtils.syncSeasonalIconIfNeeded(
             context = applicationContext,
             isDynamic = dataStore.get(EnableDynamicIconKey, true),
@@ -354,15 +351,15 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 Timber.e(e, "Failed to stop MusicService on onDestroy")
             }
-            if (isServiceBound) {
-                try {
-                    unbindService(serviceConnection)
-                } catch (_: Exception) {}
-                isServiceBound = false
-            }
-            playerConnection?.dispose()
-            playerConnection = null
         }
+        if (isServiceBound) {
+            try {
+                unbindService(serviceConnection)
+            } catch (_: Exception) {}
+            isServiceBound = false
+        }
+        playerConnection?.dispose()
+        playerConnection = null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -760,6 +757,7 @@ class MainActivity : ComponentActivity() {
                 val inSearchScreen = currentRoute?.startsWith("search/") == true
                 val inLockscreenSettings = currentRoute?.startsWith("settings/lockscreen") == true
                 val inAmbientMode = currentRoute == "ambient_mode"
+                val inAuthOrWebViewRoute = currentRoute == "login" || currentRoute == "settings/spotify_import"
                 val navigationItemRoutes = remember(navigationItems) {
                     navigationItems.map { it.route }.toSet()
                 }
@@ -767,14 +765,14 @@ class MainActivity : ComponentActivity() {
                 // Keep navigation bar and mini-player height bounds stable so AnimatedVisibility
                 // fades bottom chrome out smoothly in place on settings/lockscreen without jumping.
                 val shouldShowNavigationBar =
-                    currentRoute != null && !inAmbientMode
+                    currentRoute != null && !inAmbientMode && !inAuthOrWebViewRoute
 
-                val shouldShowMiniPlayer = !inAmbientMode
+                val shouldShowMiniPlayer = !inAmbientMode && !inAuthOrWebViewRoute
 
                 val isLandscape = configuration.containerDpSize.width > configuration.containerDpSize.height
 
                 val showRail =
-                    isLandscape && !inSearchScreen && !inAmbientMode
+                    isLandscape && !inSearchScreen && !inAmbientMode && !inAuthOrWebViewRoute
 
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     NavigationBarHeight + FloatingToolbarBottomPadding
@@ -1019,6 +1017,7 @@ class MainActivity : ComponentActivity() {
                     LocalSyncUtils provides syncUtils,
                     LocalSnackbarHostState provides snackbarHostState,
                     LocalIsOffline provides isOffline,
+                    LocalIsPlayerExpanded provides (playerBottomSheetState.isExpanded && playerBottomSheetState.progress >= 0.99f),
                     LocalTopRefreshOverlay provides topRefreshOverlayState,
                 ) {
 
@@ -1073,11 +1072,17 @@ class MainActivity : ComponentActivity() {
                         bottomBar = {
                             AnimatedVisibility(
                                 visible = !inLockscreenSettings,
-                                enter = fadeIn(
-                                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                                enter = slideInVertically(
+                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                                    initialOffsetY = { it },
+                                ) + fadeIn(
+                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
                                 ),
-                                exit = fadeOut(
-                                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                                exit = slideOutVertically(
+                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                                    targetOffsetY = { it },
+                                ) + fadeOut(
+                                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
                                 ),
                             ) {
                                 AppBottomBar(
@@ -1444,7 +1449,7 @@ class MainActivity : ComponentActivity() {
                         YouTube.albumSongs(playlistId).onSuccess { songs ->
                             songs.firstOrNull()?.album?.id?.let { browseId ->
                                 withContext(Dispatchers.Main) {
-                                    navController.navigate("album/$browseId")
+                                    navController.navigateToAlbum(browseId)
                                 }
                             }
                         }.onFailure { reportException(it) }
@@ -1455,11 +1460,11 @@ class MainActivity : ComponentActivity() {
             }
 
             "browse" -> uri.lastPathSegment?.let { browseId ->
-                navController.navigate("album/$browseId")
+                navController.navigateToAlbum(browseId)
             }
 
             "channel", "c" -> uri.lastPathSegment?.let { artistId ->
-                navController.navigate("artist/$artistId")
+                navController.navigateToArtist(artistId)
             }
 
             "search" -> {
@@ -1541,9 +1546,78 @@ class MainActivity : ComponentActivity() {
         intent: Intent,
         navController: NavHostController,
     ) {
-        if (intent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-            val query = intent.getStringExtra(android.app.SearchManager.QUERY) ?: return
-            navController.navigate("search/${java.net.URLEncoder.encode(query, "UTF-8")}")
+        if (intent.action != android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        val query = intent.getStringExtra(android.app.SearchManager.QUERY)?.trim().orEmpty()
+        intent.action = null
+        if (query.isNotEmpty()) {
+            navController.navigate("search/${URLEncoder.encode(query, "UTF-8")}") {
+                launchSingleTop = true
+            }
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            var attempts = 0
+            while (playerConnection == null && attempts < 30) {
+                delay(100)
+                attempts++
+            }
+            val connection = playerConnection ?: return@launch
+
+            if (query.isEmpty()) {
+                val hasCurrent = withContext(Dispatchers.Main) {
+                    val player = connection.player
+                    if (player.currentMediaItem != null) {
+                        player.play()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (!hasCurrent) {
+                    val liked = database.likedSongsByCreateDateAsc().firstOrNull().orEmpty()
+                    if (liked.isNotEmpty()) {
+                        val items = liked.shuffled().map { it.toMediaItem() }
+                        withContext(Dispatchers.Main) {
+                            connection.playQueue(
+                                pushkar.chorus.music.playback.queues.ListQueue(
+                                    title = getString(R.string.liked_songs),
+                                    items = items,
+                                    startIndex = 0,
+                                ),
+                            )
+                        }
+                    }
+                }
+                return@launch
+            }
+
+            val onlineSong = runCatching {
+                YouTube.search(query, YouTube.SearchFilter.FILTER_SONG)
+                    .getOrNull()
+                    ?.items
+                    ?.filterIsInstance<SongItem>()
+                    ?.firstOrNull()
+            }.getOrNull()
+
+            if (onlineSong != null) {
+                withContext(Dispatchers.Main) {
+                    connection.playQueue(YouTubeQueue.radio(onlineSong.toMediaMetadata()))
+                }
+                return@launch
+            }
+
+            val localSongs = database.searchSongs(query).firstOrNull().orEmpty()
+            if (localSongs.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    connection.playQueue(
+                        pushkar.chorus.music.playback.queues.ListQueue(
+                            title = query,
+                            items = localSongs.map { it.toMediaItem() },
+                            startIndex = 0,
+                        ),
+                    )
+                }
+            }
         }
     }
 
@@ -1611,7 +1685,7 @@ class MainActivity : ComponentActivity() {
 val LocalDatabase = staticCompositionLocalOf<MusicDatabase> { error("No database provided") }
 val LocalRingtoneViewModel = compositionLocalOf<RingtoneViewModel> { error("No RingtoneViewModel provided") }
 
-val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
+val LocalPlayerConnection = compositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
 
 val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
