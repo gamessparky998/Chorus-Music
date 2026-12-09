@@ -482,6 +482,7 @@ private fun NewMiniPlayerThumbnail(
         mediaId !in manualAudioIds &&
         (enableMusicVideo || mediaId in manualVideoIds)
     val artShape = if (videoMode || isDefaultStyle) RoundedCornerShape(10.dp) else CircleShape
+    val artworkDock = LocalPlayerArtworkDock.current
 
     Box(
         contentAlignment = Alignment.Center,
@@ -535,6 +536,10 @@ private fun NewMiniPlayerThumbnail(
                     if (videoMode) Modifier.size(width = 68.dp, height = 38.dp)
                     else Modifier.size(40.dp)
                 )
+                    .playerArtworkDockSource(
+                        dock = artworkDock,
+                        circular = !isDefaultStyle && !videoMode,
+                    )
                 .clip(artShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .then(if (videoMode || isDefaultStyle) Modifier else Modifier.border(1.dp, outlineColor.copy(alpha = 0.3f), artShape))

@@ -1018,6 +1018,7 @@
     <string name="legacy_icon_desc">Revert the app icon back to the original legacy design</string>
     <string name="lucent_icon">Lucent Icon</string>
     <string name="lucent_icon_desc">Two-tone Material You adaptive icon inspired by Lucent</string>
+    <string name="icon_update_failed">Couldn\'t update the app icon</string>
     <string name="library">Library</string>
     <string name="top_playlist">Top</string>
     <string name="uploaded">Uploaded</string>

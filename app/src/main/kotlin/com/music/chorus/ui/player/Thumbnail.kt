@@ -602,6 +602,7 @@ private fun ThumbnailItem(
     val vinylTonearm by rememberPreference(VinylTonearmKey, defaultValue = true)
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val isCurrentItem = item.mediaId == currentMediaId
+    val artworkDock = LocalPlayerArtworkDock.current
     val rotation = rememberCoverRotation(coverStyle, isPlaying && isCurrentItem)
     val artworkUriToUse = if (item.mediaId == currentMediaId && !currentMediaThumbnail.isNullOrBlank()) {
         currentMediaThumbnail
@@ -717,6 +718,16 @@ private fun ThumbnailItem(
                 .graphicsLayer {
                     rotationZ = if (videoActive || coverStyle.artSpinsWithShape || !shapeSpins || !coverStyle.spins) 0f else -rotation.value
                 }
+                .then(
+                    if (isCurrentItem && artworkStyle == PlayerArtworkStyle.CARD && !videoActive) {
+                        Modifier.playerArtworkDockTarget(
+                            dock = artworkDock,
+                            cornerRadius = dimensions.cornerRadius,
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             if (videoAlpha < 0.99f) {
                 Box(

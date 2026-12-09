@@ -73,7 +73,6 @@ import pushkar.chorus.music.constants.DefaultOpenTabKey
 import pushkar.chorus.music.constants.DensityScale
 import pushkar.chorus.music.constants.DensityScaleKey
 import pushkar.chorus.music.constants.DynamicThemeKey
-import pushkar.chorus.music.constants.EnableDynamicIconKey
 import pushkar.chorus.music.constants.EnableLucentIconKey
 import pushkar.chorus.music.constants.EnableHighRefreshRateKey
 import pushkar.chorus.music.constants.EnableHapticsKey
@@ -139,8 +138,10 @@ import pushkar.chorus.music.ui.utils.backToMain
 import pushkar.chorus.music.utils.IconUtils
 import pushkar.chorus.music.utils.rememberEnumPreference
 import pushkar.chorus.music.utils.rememberPreference
+import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import timber.log.Timber
 import pushkar.chorus.music.constants.LyricsClickKey
 import pushkar.chorus.music.constants.AppleMusicLyricsBlurKey
 import pushkar.chorus.music.constants.LyricsGlowEffectKey
@@ -162,11 +163,7 @@ fun AppearanceSettings(
         DynamicThemeKey,
         defaultValue = true
     )
-    val (enableDynamicIcon) = rememberPreference(
-        EnableDynamicIconKey,
-        defaultValue = true
-    )
-    val (enableLucentIcon, onEnableLucentIconChange) = rememberPreference(
+    val (enableLucentIcon) = rememberPreference(
         EnableLucentIconKey,
         defaultValue = false
     )
@@ -196,6 +193,24 @@ fun AppearanceSettings(
     )
 
     val context = activity as Context
+    val onLucentIconChange: (Boolean) -> Unit = remember(activity, context, snackbarHostState, coroutineScope) {
+        { enabled ->
+            coroutineScope.launch {
+                try {
+                    IconUtils.setLucentIconEnabled(context, enabled)
+                } catch (e: IOException) {
+                    Timber.e(e, "Failed to persist Lucent icon preference")
+                    snackbarHostState.showSnackbar(context.getString(R.string.icon_update_failed))
+                } catch (e: IllegalArgumentException) {
+                    Timber.e(e, "Failed to apply Lucent launcher icon")
+                    snackbarHostState.showSnackbar(context.getString(R.string.icon_update_failed))
+                } catch (e: SecurityException) {
+                    Timber.e(e, "Permission denied while applying Lucent launcher icon")
+                    snackbarHostState.showSnackbar(context.getString(R.string.icon_update_failed))
+                }
+            }
+        }
+    }
     val sharedPreferences = remember { context.getSharedPreferences("chorusmusic_settings", Context.MODE_PRIVATE) }
     val prefDensityScale = remember(sharedPreferences) {
         sharedPreferences.getFloat("density_scale_factor", 1.0f)
@@ -529,15 +544,7 @@ fun AppearanceSettings(
                         trailingContent = {
                             Switch(
                                 checked = enableLucentIcon,
-                                onCheckedChange = { enabled ->
-                                    onEnableLucentIconChange(enabled)
-                                    IconUtils.setIcon(
-                                        context = context,
-                                        isDynamic = enableDynamicIcon,
-                                        isLegacy = false,
-                                        isLucent = enabled
-                                    )
-                                },
+                                onCheckedChange = onLucentIconChange,
                                 thumbContent = {
                                     Icon(
                                         painter = painterResource(
@@ -549,16 +556,7 @@ fun AppearanceSettings(
                                 }
                             )
                         },
-                        onClick = {
-                            val enabled = !enableLucentIcon
-                            onEnableLucentIconChange(enabled)
-                            IconUtils.setIcon(
-                                context = context,
-                                isDynamic = enableDynamicIcon,
-                                isLegacy = false,
-                                isLucent = enabled
-                            )
-                        }
+                        onClick = { onLucentIconChange(!enableLucentIcon) }
                     )
                 )
             }

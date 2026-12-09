@@ -47,12 +47,19 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import pushkar.chorus.music.constants.NavigationBarAnimationSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.pow
+
+val PlayerSheetMotionSpec: AnimationSpec<Dp> = spring(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 195f,
+    visibilityThreshold = 0.5.dp,
+)
 
 @Composable
 fun BottomSheet(
@@ -63,6 +70,7 @@ fun BottomSheet(
     collapsedContent: @Composable BoxScope.() -> Unit,
     isExpandable: Boolean = true,
     overlayContent: (@Composable BoxScope.() -> Unit)? = null,
+    pinnedCollapsedContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -196,6 +204,41 @@ fun BottomSheet(
         }
     }
 
+    if (pinnedCollapsedContent != null &&
+        !state.isExpanded &&
+        state.progress < 0.28f &&
+        (onDismiss == null || !state.isDismissed)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(state.collapsedBound)
+                    .graphicsLayer {
+                        alpha = if (state.progress >= 1f) {
+                            0f
+                        } else {
+                            val t = (1f - (state.progress / 0.28f)).coerceIn(0f, 1f)
+                            t * t * (3f - 2f * t)
+                        }
+                    },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(Alignment.Top)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { if (isExpandable) state.expandSoft() },
+                        ),
+                    content = pinnedCollapsedContent,
+                )
+            }
+        }
+    }
+
     if (overlayContent != null) {
         Box(modifier = Modifier.fillMaxSize(), content = overlayContent)
     }
@@ -208,6 +251,8 @@ class BottomSheetState(
     private val animatable: Animatable<Dp, AnimationVector1D>,
     private val onAnchorChanged: (Int) -> Unit,
     val collapsedBound: Dp,
+    private val playerMotionSpec: AnimationSpec<Dp>? = null,
+    private val density: Density,
 ) : DraggableState by draggableState {
     val dismissedBound: Dp
         get() = animatable.lowerBound!!
@@ -248,16 +293,16 @@ class BottomSheetState(
     }
 
     private fun collapse() {
-        collapse(SpringSpec())
+        collapse(playerMotionSpec ?: SpringSpec())
     }
 
     private fun expand() {
-        expand(SpringSpec())
+        expand(playerMotionSpec ?: SpringSpec())
     }
 
     fun collapseSoft() {
         collapse(
-            tween(
+            playerMotionSpec ?: tween(
                 durationMillis = 300,
                 easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
             )
@@ -275,7 +320,7 @@ class BottomSheetState(
 
     fun expandSoft() {
         expand(
-            tween(
+            playerMotionSpec ?: tween(
                 durationMillis = 300,
                 easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
             )
@@ -302,13 +347,13 @@ class BottomSheetState(
 
     fun performFling(velocity: Float, onDismiss: (() -> Unit)?) {
         if (velocity > 250) {
-            expand()
+            settleFromFling(expandedBound, velocity)
         } else if (velocity < -250) {
             if (value < collapsedBound && onDismiss != null) {
                 dismiss()
                 onDismiss.invoke()
             } else {
-                collapse()
+                settleFromFling(collapsedBound, velocity)
             }
         } else {
             val l0 = dismissedBound
@@ -322,14 +367,33 @@ class BottomSheetState(
                         dismiss()
                         onDismiss.invoke()
                     } else {
-                        collapse()
+                        settleFromFling(collapsedBound, velocity)
                     }
                 }
 
-                in l1..l2 -> collapse()
-                in l2..l3 -> expand()
+                in l1..l2 -> settleFromFling(collapsedBound, velocity)
+                in l2..l3 -> settleFromFling(expandedBound, velocity)
                 else -> Unit
             }
+        }
+    }
+
+    private fun settleFromFling(target: Dp, velocityPx: Float) {
+        val motionSpec = playerMotionSpec
+        if (motionSpec == null) {
+            if (target == expandedBound) expand() else collapse()
+            return
+        }
+
+        val towardTarget = if (target == expandedBound) {
+            velocityPx.coerceAtLeast(0f)
+        } else {
+            velocityPx.coerceAtMost(0f)
+        }
+        val initialVelocity = with(density) { towardTarget.toDp() }
+        onAnchorChanged(if (target == expandedBound) expandedAnchor else collapsedAnchor)
+        coroutineScope.launch {
+            animatable.animateTo(target, motionSpec, initialVelocity)
         }
     }
 
@@ -395,6 +459,7 @@ fun rememberBottomSheetState(
     expandedBound: Dp,
     collapsedBound: Dp = dismissedBound,
     initialAnchor: Int = dismissedAnchor,
+    playerMotionSpec: AnimationSpec<Dp>? = null,
 ): BottomSheetState {
     val density = LocalDensity.current
     val bottomSystemGesturePx = with(density) {
@@ -409,7 +474,7 @@ fun rememberBottomSheetState(
         Animatable(0.dp, Dp.VectorConverter)
     }
 
-    return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope) {
+    return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope, playerMotionSpec) {
         val initialValue = when (previousAnchor) {
             expandedAnchor -> expandedBound
             collapsedAnchor -> collapsedBound
@@ -435,7 +500,9 @@ fun rememberBottomSheetState(
             onAnchorChanged = { previousAnchor = it },
             coroutineScope = coroutineScope,
             animatable = animatable,
-            collapsedBound = collapsedBound
+            collapsedBound = collapsedBound,
+            playerMotionSpec = playerMotionSpec,
+            density = density,
         )
     }
 }

@@ -106,6 +106,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -1035,7 +1036,21 @@ fun BottomSheetPlayer(
     }
     val statusTopPx = with(heroDensity) { WindowInsets.systemBars.getTop(heroDensity).toFloat() }
     val heroHeightPx = statusTopPx + (restingUpperBoxHeightPx.takeIf { it > 0 }?.toFloat() ?: 900f) * 0.92f
+    val useFullBleedDockTarget = songFullBleedMode && !backgroundThumbnailUrl.isNullOrBlank()
+    val artworkDock = remember(state, heroDensity) {
+        PlayerArtworkDock(
+            progress = { state.progress },
+            sheetOffsetPx = {
+                with(heroDensity) { (state.expandedBound - state.value).toPx() }
+            },
+            density = heroDensity,
+        )
+    }
+    SideEffect {
+        artworkDock.updateFullBleedTarget(useFullBleedDockTarget)
+    }
 
+    CompositionLocalProvider(LocalPlayerArtworkDock provides artworkDock) {
     BottomSheet(
         state = state,
         modifier = modifier,
@@ -1088,12 +1103,20 @@ fun BottomSheetPlayer(
             playerConnection.player.clearMediaItems()
         },
         collapsedContent = {
+        },
+        pinnedCollapsedContent = {
             MiniPlayer(
                 positionState = positionState,
-                durationState = durationState
+                durationState = durationState,
             )
         },
         overlayContent = {
+            PlayerArtworkDockOverlay(
+                dock = artworkDock,
+                artworkUrl = backgroundThumbnailUrl,
+                localMediaId = mediaMetadata?.id,
+                cropArtwork = cropAlbumArt,
+            )
             if (showVideoQualitySheet) {
                 VideoQualitySheet(
                     onDismiss = { showVideoQualitySheet = false }
@@ -1464,6 +1487,11 @@ fun BottomSheetPlayer(
                                     } else {
                                         Modifier
                                     }
+                                )
+                                .playerArtworkDockTarget(
+                                    dock = artworkDock,
+                                    fullBleed = true,
+                                    cornerRadius = 0.dp,
                                 )
                         ) {
                             AsyncImage(
@@ -1900,6 +1928,7 @@ fun BottomSheetPlayer(
                     onDismiss = { showAudioDeviceBottomSheet = false }
                 )
             }
+    }
     }
     }
 }

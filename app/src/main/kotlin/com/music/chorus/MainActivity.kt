@@ -808,6 +808,7 @@ class MainActivity : ComponentActivity() {
                             MiniPlayerHeight
                     },
                     expandedBound = maxHeight,
+                    playerMotionSpec = PlayerSheetMotionSpec,
                 )
 
                 val onShuffleClick: (() -> Unit)? = remember(playerConnection, playerBottomSheetState) {

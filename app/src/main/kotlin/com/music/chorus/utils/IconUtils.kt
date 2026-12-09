@@ -3,12 +3,16 @@ package pushkar.chorus.music.utils
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import timber.log.Timber
+import pushkar.chorus.music.constants.EnableDynamicIconKey
+import pushkar.chorus.music.constants.EnableLucentIconKey
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.MonthDay
@@ -49,6 +53,18 @@ object IconUtils {
     fun setIcon(context: Context, isDynamic: Boolean, isLegacy: Boolean, isLucent: Boolean = false) {
         val activeAlias = resolveStandardAlias(isDynamic, isLegacy, isLucent)
         applyAlias(context.packageManager, context, activeAlias)
+    }
+
+    suspend fun setLucentIconEnabled(context: Context, enabled: Boolean) {
+        val preferences = context.dataStore.edit {
+            it[EnableLucentIconKey] = enabled
+        }
+        syncSeasonalIconIfNeeded(
+            context = context,
+            isDynamic = preferences[EnableDynamicIconKey] ?: true,
+            isLegacy = false,
+            isLucent = enabled,
+        )
     }
 
     fun setSeasonalIcon(context: Context, season: SeasonalIcon) {
@@ -257,20 +273,35 @@ object IconUtils {
     private fun applyAlias(pm: PackageManager, context: Context, activeAlias: String) {
         synchronized(aliasLock) {
             val aliases = allAliases()
-            // Enable the target alias first so the launcher never sees zero enabled aliases.
-            pm.setComponentEnabledSetting(
-                ComponentName(context, activeAlias),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-
-            for (alias in aliases) {
-                if (alias == activeAlias) continue
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.setComponentEnabledSettings(
+                    aliases.map { alias ->
+                        PackageManager.ComponentEnabledSetting(
+                            ComponentName(context, alias),
+                            if (alias == activeAlias) {
+                                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            } else {
+                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                            },
+                            PackageManager.DONT_KILL_APP,
+                        )
+                    },
+                )
+            } else {
                 pm.setComponentEnabledSetting(
-                    ComponentName(context, alias),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    ComponentName(context, activeAlias),
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                     PackageManager.DONT_KILL_APP,
                 )
+
+                for (alias in aliases) {
+                    if (alias == activeAlias) continue
+                    pm.setComponentEnabledSetting(
+                        ComponentName(context, alias),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP,
+                    )
+                }
             }
 
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
