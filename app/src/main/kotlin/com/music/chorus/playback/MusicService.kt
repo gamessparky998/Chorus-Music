@@ -335,7 +335,7 @@ class MusicService :
     private val _playerFlow = MutableStateFlow<ExoPlayer?>(null)
     val playerFlow = _playerFlow.asStateFlow()
 
-    private val playerSilenceProcessors = HashMap<Player, SilenceDetectorAudioProcessor>()
+    private val playerSilenceProcessors = java.util.concurrent.ConcurrentHashMap<Player, SilenceDetectorAudioProcessor>()
 
     private val instantSilenceSkipEnabled = MutableStateFlow(false)
 
@@ -369,13 +369,13 @@ class MusicService :
 
     private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, Triple<String, Long, String>>()
 
-    private val bypassCacheForQualityChange = mutableSetOf<String>()
+    private val bypassCacheForQualityChange: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    private var currentMediaIdRetryCount = mutableMapOf<String, Int>()
+    private val currentMediaIdRetryCount = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val MAX_RETRY_PER_SONG = 3
     private val RETRY_DELAY_MS = 1000L
 
-    private val recentlyFailedSongs = mutableSetOf<String>()
+    private val recentlyFailedSongs: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private var failedSongsClearJob: Job? = null
 
     var castConnectionHandler: CastConnectionHandler? = null

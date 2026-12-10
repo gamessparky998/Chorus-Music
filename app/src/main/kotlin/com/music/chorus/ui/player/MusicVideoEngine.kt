@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 import pushkar.chorus.music.playback.ChunkingDataSourceFactory
 import pushkar.chorus.music.utils.YTPlayerUtils
 import pushkar.chorus.music.utils.isLocalMediaId
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 data class MusicVideoQualityUi(
@@ -115,11 +116,11 @@ object MusicVideoEngine {
     private val _manualAudioIds = MutableStateFlow<Set<String>>(emptySet())
     val manualAudioIds: StateFlow<Set<String>> = _manualAudioIds.asStateFlow()
 
-    private val streams = LinkedHashMap<String, Triple<YTPlayerUtils.VideoStream, Int, Long>>()
-    private val videoIdOverrides = HashMap<String, String>()
-    private val noPicture = HashSet<String>()
-    private val stepDown = HashSet<String>()
-    private val refusedClients = HashMap<String, MutableSet<String>>()
+    private val streams = ConcurrentHashMap<String, Triple<YTPlayerUtils.VideoStream, Int, Long>>()
+    private val videoIdOverrides = ConcurrentHashMap<String, String>()
+    private val noPicture: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val stepDown: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val refusedClients = ConcurrentHashMap<String, MutableSet<String>>()
     private var loadedClient: String? = null
     private var loadedCap = DEFAULT_MAX_HEIGHT
 
@@ -187,7 +188,7 @@ object MusicVideoEngine {
             streams.remove(streamId)
             val client = loadedClient
             if (client != null) {
-                val tried = refusedClients.getOrPut(streamId) { HashSet() }
+                val tried = refusedClients.getOrPut(streamId) { ConcurrentHashMap.newKeySet() }
                 if (tried.add(client) && tried.size <= 3) {
                     load(id)
                     return
@@ -245,7 +246,7 @@ object MusicVideoEngine {
             YTPlayerUtils.resolveVideoStream(
                 videoId = videoId,
                 maxHeight = cap,
-                skipClients = refusedClients[videoId].orEmpty()
+                skipClients = refusedClients[videoId]?.toSet().orEmpty()
             )
         } ?: return false
         streams[videoId] = Triple(stream, cap, System.currentTimeMillis())
@@ -372,7 +373,7 @@ object MusicVideoEngine {
                     YTPlayerUtils.resolveVideoStream(
                         videoId = streamVideoId,
                         maxHeight = cap,
-                        skipClients = refusedClients[streamVideoId].orEmpty()
+                        skipClients = refusedClients[streamVideoId]?.toSet().orEmpty()
                     )
                 }?.also { streams[streamVideoId] = Triple(it, cap, System.currentTimeMillis()) }
             } catch (c: CancellationException) {

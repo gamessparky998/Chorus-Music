@@ -4,6 +4,8 @@ package pushkar.chorus.music.ui.player
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.view.TextureView
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -64,6 +66,7 @@ internal object CanvasVideoEngine {
     )
 
     private val lock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var sharedClient: OkHttpClient? = null
     private var sharedCache: SimpleCache? = null
     private var sharedMediaSourceFactory: DefaultMediaSourceFactory? = null
@@ -193,11 +196,17 @@ internal object CanvasVideoEngine {
                 return existing.player to ready
             }
             while (pool.size >= MAX_WARM_PLAYERS) {
-                val eldestKey = pool.keys.firstOrNull { key -> pool[key]?.activeView == null }
-                    ?: pool.keys.firstOrNull()
+                val eldestKey = pool.entries.firstOrNull { it.value.activeView == null }?.key
+                    ?: pool.entries.firstOrNull()?.key
                     ?: break
                 val evicted = pool.remove(eldestKey)
-                evicted?.player?.release()
+                if (evicted != null) {
+                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                        evicted.player.release()
+                    } else {
+                        mainHandler.post { evicted.player.release() }
+                    }
+                }
             }
             val player = buildPlayer(context)
             val slot = WarmSlot(key = slotKey, url = normalized, player = player)
@@ -222,7 +231,14 @@ internal object CanvasVideoEngine {
     ) {
         val normalized = url.trim()
         if (normalized.isBlank()) return
-        acquire(context, normalized, isPrimary, isFallback, surfaceTag)
+        val appContext = context.applicationContext
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            acquire(appContext, normalized, isPrimary, isFallback, surfaceTag)
+        } else {
+            mainHandler.post {
+                acquire(appContext, normalized, isPrimary, isFallback, surfaceTag)
+            }
+        }
     }
 
     fun markFirstFrame(url: String, aspectRatio: Float?, surfaceTag: String = "default") {

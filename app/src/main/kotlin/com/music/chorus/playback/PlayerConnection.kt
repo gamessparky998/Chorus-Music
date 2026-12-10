@@ -51,6 +51,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 class PlayerConnection(
     val context: Context,
@@ -560,9 +561,9 @@ class PlayerConnection(
         }
     }
 
-    private val audioCounterparts = mutableMapOf<String, MediaMetadata>()
-    private val videoCounterparts = mutableMapOf<String, MediaMetadata>()
-    private val videoStreamOffsets = mutableMapOf<String, Long>()
+    private val audioCounterparts = ConcurrentHashMap<String, MediaMetadata>()
+    private val videoCounterparts = ConcurrentHashMap<String, MediaMetadata>()
+    private val videoStreamOffsets = ConcurrentHashMap<String, Long>()
     private var switchingVideoMode = false
 
     private val _isSwitchingVideo = MutableStateFlow(false)

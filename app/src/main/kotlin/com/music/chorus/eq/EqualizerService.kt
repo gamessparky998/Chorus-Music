@@ -7,6 +7,7 @@ import pushkar.chorus.music.eq.audio.CustomEqualizerAudioProcessor
 import pushkar.chorus.music.eq.data.ParametricEQ
 import pushkar.chorus.music.eq.data.SavedEQProfile
 import timber.log.Timber
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,7 +15,7 @@ import javax.inject.Singleton
 class EqualizerService @Inject constructor() {
 
     @SuppressLint("UnsafeOptInUsageError")
-    private val audioProcessors = mutableListOf<CustomEqualizerAudioProcessor>()
+    private val audioProcessors = CopyOnWriteArrayList<CustomEqualizerAudioProcessor>()
     private var pendingProfile: SavedEQProfile? = null
     private var shouldDisable: Boolean = false
 
