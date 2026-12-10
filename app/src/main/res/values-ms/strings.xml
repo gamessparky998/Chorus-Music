@@ -375,14 +375,6 @@
     <string name="status_online">Dalam talian</string>
     <string name="status_offline">Luar talian</string>
     <string name="status_checking">Menyemak...</string>
-    <string name="recognition_notification_channel_name">Pengecaman muzik</string>
-    <string name="recognition_notification_channel_desc">Tunjukkan pemberitahuan semasa mengenal pasti lagu daripada tetapan pantas</string>
-    <string name="recognition_notification_listening">Mendengar muzik...</string>
-    <string name="recognition_notification_processing">Mengenal pasti...</string>
-    <string name="recognition_notification_no_match">Tiada padanan ditemui</string>
-    <string name="recognition_notification_failed">Pengecaman gagal</string>
-    <string name="listen_on_chorus_music">Dengar di Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Kenal pasti muzik</string>
     <string name="listenbrainz_scrobbling">Skrobbling ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Hantar lagu yang anda dengar ke ListenBrainz secara automatik</string>
     <string name="set_listenbrainz_token">Tetapkan Token ListenBrainz</string>

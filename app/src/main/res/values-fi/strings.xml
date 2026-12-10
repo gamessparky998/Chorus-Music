@@ -394,14 +394,6 @@
     <string name="status_online">Verkossa</string>
     <string name="status_offline">Ei verkossa</string>
     <string name="status_checking">Tarkistetaan...</string>
-    <string name="recognition_notification_channel_name">Musiikin tunnistus</string>
-    <string name="recognition_notification_channel_desc">NÃ¤yttÃ¤Ã¤ ilmoituksen, kun kappaletta tunnistetaan pika-asetuksista</string>
-    <string name="recognition_notification_listening">Kuunnellaan musiikkia...</string>
-    <string name="recognition_notification_processing">Tunnistetaan...</string>
-    <string name="recognition_notification_no_match">Vastaavuutta ei lÃ¶ytynyt</string>
-    <string name="recognition_notification_failed">Tunnistus epÃ¤onnistui</string>
-    <string name="listen_on_chorus_music">Kuuntele Chorus Musicissa</string>
-    <string name="qs_tile_music_recognizer">Tunnista musiikki</string>
     <string name="listenbrainz_scrobbling">ListenBrainz-skrobblaus</string>
     <string name="listenbrainz_scrobbling_description">LÃ¤hetÃ¤ kuuntelemasi kappaleet automaattisesti ListenBrainziin</string>
     <string name="set_listenbrainz_token">Aseta ListenBrainz-tunniste</string>

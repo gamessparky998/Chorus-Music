@@ -258,7 +258,7 @@ internal fun PlayerMoreMenuButton(
             val useChrome = LocalDefaultChrome.current
             val meshColors = LocalDefaultGradientColors.current
             val rowContentColor = if (useChrome) defaultChromeWhite(0.95f) else popoverContentColor
-            val effectiveSurfaceColor = if (useChrome) Color(0xFF16161B).copy(alpha = 0.78f) else popoverSurfaceColor
+            val effectiveSurfaceColor = if (useChrome) Color(0xFF16161B).copy(alpha = 0.96f) else popoverSurfaceColor.copy(alpha = 0.96f)
             Popup(
                 alignment = Alignment.TopEnd,
                 onDismissRequest = { showPopover = false },
@@ -292,29 +292,31 @@ internal fun PlayerMoreMenuButton(
                         .border(
                             width = 0.8.dp,
                             brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.28f),
-                                1f to Color.White.copy(alpha = 0.10f),
+                                0f to Color.White.copy(alpha = 0.14f),
+                                1f to Color.White.copy(alpha = 0.06f),
                             ),
                             shape = shape,
                         )
                 ) {
                     Box(
-                        modifier = Modifier.drawBehind {
-                            if (useChrome && meshColors.isNotEmpty()) {
-                                val c0 = meshColors.getOrElse(0) { effectiveSurfaceColor }
-                                val c1 = meshColors.getOrElse(1) { c0 }
-                                val c2 = meshColors.getOrElse(2) { c1 }
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            c0.copy(alpha = 0.22f),
-                                            c1.copy(alpha = 0.16f),
-                                            c2.copy(alpha = 0.24f),
+                        modifier = Modifier
+                            .clip(shape)
+                            .drawBehind {
+                                if (useChrome && meshColors.isNotEmpty()) {
+                                    val c0 = meshColors.getOrElse(0) { effectiveSurfaceColor }
+                                    val c1 = meshColors.getOrElse(1) { c0 }
+                                    val c2 = meshColors.getOrElse(2) { c1 }
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(
+                                                c0.copy(alpha = 0.22f),
+                                                c1.copy(alpha = 0.16f),
+                                                c2.copy(alpha = 0.24f),
+                                            )
                                         )
                                     )
-                                )
+                                }
                             }
-                        }
                     ) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
                         PopoverMenuRow(

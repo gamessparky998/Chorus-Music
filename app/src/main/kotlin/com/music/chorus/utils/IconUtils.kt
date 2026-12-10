@@ -11,7 +11,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import timber.log.Timber
-import pushkar.chorus.music.constants.EnableDynamicIconKey
 import pushkar.chorus.music.constants.EnableLucentIconKey
 import java.net.HttpURLConnection
 import java.net.URL
@@ -56,15 +55,11 @@ object IconUtils {
     }
 
     suspend fun setLucentIconEnabled(context: Context, enabled: Boolean) {
-        val preferences = context.dataStore.edit {
+        // Defer alias switching until MainActivity.onStop so changing the launcher component
+        // doesn't close the task while the settings screen is active.
+        context.dataStore.edit {
             it[EnableLucentIconKey] = enabled
         }
-        syncSeasonalIconIfNeeded(
-            context = context,
-            isDynamic = preferences[EnableDynamicIconKey] ?: true,
-            isLegacy = false,
-            isLucent = enabled,
-        )
     }
 
     fun setSeasonalIcon(context: Context, season: SeasonalIcon) {

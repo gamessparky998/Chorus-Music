@@ -343,20 +343,6 @@ fun PlayerAppearanceSettings(
     }
 
     if (showArtworkStyleDialog) {
-        val artworkOptions = if (playerStyle == PlayerStyle.DEFAULT) {
-            listOf(
-                PlayerArtworkStyle.CARD,
-                PlayerArtworkStyle.FULL_BLEED,
-                PlayerArtworkStyle.VINYL_SLEEVE,
-            )
-        } else {
-            PlayerArtworkStyle.entries
-        }
-        val currentArtworkForPicker = if (playerStyle == PlayerStyle.DEFAULT && artworkStyle !in artworkOptions) {
-            PlayerArtworkStyle.CARD
-        } else {
-            artworkStyle
-        }
         EnumDialog(
             onDismiss = { showArtworkStyleDialog = false },
             onSelect = {
@@ -364,8 +350,8 @@ fun PlayerAppearanceSettings(
                 showArtworkStyleDialog = false
             },
             title = stringResource(R.string.player_artwork_style),
-            current = currentArtworkForPicker,
-            values = artworkOptions,
+            current = artworkStyle,
+            values = PlayerArtworkStyle.entries,
             valueText = {
                 when (it) {
                     PlayerArtworkStyle.CARD -> stringResource(R.string.player_artwork_style_card)
@@ -949,11 +935,7 @@ fun PlayerAppearanceSettings(
                         title = { Text(stringResource(R.string.player_artwork_style)) },
                         description = {
                             Text(
-                                when (if (playerStyle == PlayerStyle.DEFAULT &&
-                                        artworkStyle != PlayerArtworkStyle.VINYL_SLEEVE &&
-                                        artworkStyle != PlayerArtworkStyle.FULL_BLEED
-                                    ) PlayerArtworkStyle.CARD else artworkStyle
-                                ) {
+                                when (artworkStyle) {
                                     PlayerArtworkStyle.CARD -> stringResource(R.string.player_artwork_style_card)
                                     PlayerArtworkStyle.FULL_BLEED -> "Immersive"
                                     PlayerArtworkStyle.VINYL -> stringResource(R.string.player_artwork_style_vinyl)

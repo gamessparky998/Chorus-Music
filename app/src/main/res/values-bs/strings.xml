@@ -390,12 +390,6 @@
     <string name="action_login">Prijavi se</string>
     <string name="content_sponsor_block">SponsorBlock (automatsko preskakanje)</string>
     <string name="status_checking">Provjera u toku...</string>
-    <string name="recognition_notification_channel_name">Prepoznavanje muzike</string>
-    <string name="recognition_notification_channel_desc">Prikazuje obavijest prilikom prepoznavanja pjesme iz brzih postavki</string>
-    <string name="recognition_notification_listening">SluÅ¡anje muzike...</string>
-    <string name="recognition_notification_processing">Identifikujem...</string>
-    <string name="recognition_notification_no_match">Nije pronadjeno podudaranje</string>
-    <string name="recognition_notification_failed">Prepoznavanje nije uspjelo</string>
     <string name="hours_minutes_format">%1$dh %2$dm</string>
     <string name="content_sponsor_block_desc">Automatski preskoÄi sponzorstva, uvode i dijelove videozapisa koji nisu muzika</string>
     <string name="spotify_import_by_link">Uvoz plajlistu putem linka</string>
@@ -411,8 +405,6 @@
     <string name="other_services">Ostale usluge</string>
     <string name="status_online">Na mreÅ¾i</string>
     <string name="status_offline">Van mreÅ¾e</string>
-    <string name="listen_on_chorus_music">SluÅ¡ajte na Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Prepoznaj muziku</string>
     <string name="listenbrainz_scrobbling">ListenBrainz skrobling</string>
     <string name="listenbrainz_scrobbling_description">Automatski poÅ¡aljite svoje presluÅ¡ane pjesme na ListenBrainz</string>
     <string name="set_listenbrainz_token">Postavi ListenBrainz token</string>

@@ -375,14 +375,6 @@
     <string name="status_online">Onlayn</string>
     <string name="status_offline">Oflayn</string>
     <string name="status_checking">YoxlanÄ±lÄ±r</string>
-    <string name="recognition_notification_channel_name">Musiqi tanÄ±ma</string>
-    <string name="recognition_notification_channel_desc">Musiqi tanÄ±ma bildiriÅŸlÉ™ri</string>
-    <string name="recognition_notification_listening">Musiqi dinlÉ™nilir</string>
-    <string name="recognition_notification_processing">Musiqi emal edilir</string>
-    <string name="recognition_notification_no_match">UyÄŸunluq tapÄ±lmadÄ±</string>
-    <string name="recognition_notification_failed">Musiqini tanÄ±maq mÃ¼mkÃ¼n olmadÄ±</string>
-    <string name="listen_on_chorus_music">Chorus Music-dÉ™ dinlÉ™</string>
-    <string name="qs_tile_music_recognizer">Musiqi tanÄ±yÄ±cÄ±</string>
     <string name="listenbrainz_scrobbling">ListenBrainz skrobblinqi</string>
     <string name="listenbrainz_scrobbling_description">DinlÉ™diyiniz mahnÄ±larÄ± ListenBrainz-É™ gÃ¶ndÉ™rin</string>
     <string name="set_listenbrainz_token">ListenBrainz tokenini tÉ™yin et</string>

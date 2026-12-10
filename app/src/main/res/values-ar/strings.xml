@@ -434,14 +434,6 @@
     <string name="status_online">Ù…ØªØµÙ„</string>
     <string name="status_offline">ØºÙŠØ± Ù…ØªØµÙ„</string>
     <string name="status_checking">Ø¬Ø§Ø±Ù Ø§Ù„ØªØ­Ù‚Ù‚...</string>
-    <string name="recognition_notification_channel_name">Ø§Ù„ØªØ¹Ø±Ù Ø¹Ù„Ù‰ Ø§Ù„Ù…ÙˆØ³ÙŠÙ‚Ù‰</string>
-    <string name="recognition_notification_channel_desc">ÙŠØ¹Ø±Ø¶ Ø¥Ø´Ø¹Ø§Ø±Ù‹Ø§ Ø£Ø«Ù†Ø§Ø¡ Ø§Ù„ØªØ¹Ø±Ù Ø¹Ù„Ù‰ Ø£ØºÙ†ÙŠØ© Ù…Ù† Ø§Ù„Ø¥Ø¹Ø¯Ø§Ø¯Ø§Øª Ø§Ù„Ø³Ø±ÙŠØ¹Ø©</string>
-    <string name="recognition_notification_listening">Ø¬Ø§Ø±Ù Ø§Ù„Ø§Ø³ØªÙ…Ø§Ø¹ Ø¥Ù„Ù‰ Ø§Ù„Ù…ÙˆØ³ÙŠÙ‚Ù‰...</string>
-    <string name="recognition_notification_processing">Ø¬Ø§Ø±Ù Ø§Ù„ØªØ¹Ø±Ù...</string>
-    <string name="recognition_notification_no_match">Ù„Ù… ÙŠØªÙ… Ø§Ù„Ø¹Ø«ÙˆØ± Ø¹Ù„Ù‰ ØªØ·Ø§Ø¨Ù‚</string>
-    <string name="recognition_notification_failed">ÙØ´Ù„ Ø§Ù„ØªØ¹Ø±Ù</string>
-    <string name="listen_on_chorus_music">Ø§Ù„Ø§Ø³ØªÙ…Ø§Ø¹ Ø¹Ù„Ù‰ Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Ø§Ù„ØªØ¹Ø±Ù Ø¹Ù„Ù‰ Ø§Ù„Ù…ÙˆØ³ÙŠÙ‚Ù‰</string>
     <string name="listenbrainz_scrobbling">ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø§Ø³ØªÙ…Ø§Ø¹ ÙÙŠ ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Ø¥Ø±Ø³Ø§Ù„ Ø§Ù„Ù…Ù‚Ø§Ø·Ø¹ Ø§Ù„ØªÙŠ Ø§Ø³ØªÙ…Ø¹Øª Ø¥Ù„ÙŠÙ‡Ø§ ØªÙ„Ù‚Ø§Ø¦ÙŠÙ‹Ø§ Ø¥Ù„Ù‰ ListenBrainz</string>
     <string name="set_listenbrainz_token">ØªØ¹ÙŠÙŠÙ† Ø±Ù…Ø² ListenBrainz</string>

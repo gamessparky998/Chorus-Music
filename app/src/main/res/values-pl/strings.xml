@@ -415,14 +415,6 @@
     <string name="status_online">DostÄ™pny</string>
     <string name="status_offline">NiedostÄ™pny</string>
     <string name="status_checking">Sprawdzanie...</string>
-    <string name="recognition_notification_channel_name">Rozpoznawanie muzyki</string>
-    <string name="recognition_notification_channel_desc">WyÅ›wietla powiadomienie podczas rozpoznawania utworu z poziomu szybkich ustawieÅ„</string>
-    <string name="recognition_notification_listening">NasÅ‚uchiwanie muzyki...</string>
-    <string name="recognition_notification_processing">Rozpoznawanie...</string>
-    <string name="recognition_notification_no_match">Nie znaleziono dopasowania</string>
-    <string name="recognition_notification_failed">Rozpoznawanie nie powiodÅ‚o siÄ™</string>
-    <string name="listen_on_chorus_music">PosÅ‚uchaj w Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Rozpoznaj muzykÄ™</string>
     <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Automatycznie przesyÅ‚aj odsÅ‚uchane utwory do ListenBrainz</string>
     <string name="set_listenbrainz_token">Ustaw token ListenBrainz</string>

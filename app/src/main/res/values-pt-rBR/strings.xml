@@ -405,14 +405,6 @@
     <string name="status_online">Online</string>
     <string name="status_offline">Offline</string>
     <string name="status_checking">Verificando...</string>
-    <string name="recognition_notification_channel_name">Reconhecimento de mÃºsica</string>
-    <string name="recognition_notification_channel_desc">Exibe uma notificaÃ§Ã£o ao identificar uma mÃºsica pelas configuraÃ§Ãµes rÃ¡pidas</string>
-    <string name="recognition_notification_listening">Ouvindo a mÃºsica...</string>
-    <string name="recognition_notification_processing">Identificando...</string>
-    <string name="recognition_notification_no_match">Nenhuma correspondÃªncia encontrada</string>
-    <string name="recognition_notification_failed">Falha no reconhecimento</string>
-    <string name="listen_on_chorus_music">Ouvir no Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Reconhecer mÃºsica</string>
     <string name="listenbrainz_scrobbling">Scrobbling do ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Envie automaticamente as faixas ouvidas para o ListenBrainz</string>
     <string name="set_listenbrainz_token">Definir token do ListenBrainz</string>

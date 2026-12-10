@@ -415,14 +415,6 @@
     <string name="status_online">Online</string>
     <string name="status_offline">Offline</string>
     <string name="status_checking">Kontroluje sa...</string>
-    <string name="recognition_notification_channel_name">RozpoznÃ¡vanie hudby</string>
-    <string name="recognition_notification_channel_desc">Zobrazuje upozornenie poÄas rozpoznÃ¡vania skladby z rÃ½chlych nastavenÃ­</string>
-    <string name="recognition_notification_listening">PoÄÃºva sa hudba...</string>
-    <string name="recognition_notification_processing">RozpoznÃ¡va sa...</string>
-    <string name="recognition_notification_no_match">NenaÅ¡la sa Å¾iadna zhoda</string>
-    <string name="recognition_notification_failed">RozpoznÃ¡vanie zlyhalo</string>
-    <string name="listen_on_chorus_music">PoÄÃºvaÅ¥ v Chorus Music</string>
-    <string name="qs_tile_music_recognizer">RozpoznaÅ¥ hudbu</string>
     <string name="listenbrainz_scrobbling">Scrobbling cez ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Automaticky odosielaÅ¥ vypoÄutÃ© skladby do sluÅ¾by ListenBrainz</string>
     <string name="set_listenbrainz_token">NastaviÅ¥ token ListenBrainz</string>

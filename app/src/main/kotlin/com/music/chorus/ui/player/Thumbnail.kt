@@ -149,7 +149,7 @@ private fun calculateThumbnailDimensions(
         itemWidth = containerWidth,
         containerSize = containerWidth,
         thumbnailSize = effectiveSize,
-        cornerRadius = cornerRadius * 2
+        cornerRadius = cornerRadius
     )
 }
 
@@ -336,7 +336,7 @@ fun Thumbnail(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyle.GRADIENT
     )
-    val thumbnailCornerRadius = 16f
+    val thumbnailCornerRadius = 10f
 
     val textBackgroundColor = getTextColor(playerBackground)
 
@@ -585,12 +585,7 @@ private fun ThumbnailItem(
     swipeEnabled: Boolean = true,
 ) {
     val (rawArtworkStyle) = rememberEnumPreference(PlayerArtworkStyleKey, defaultValue = PlayerArtworkStyle.CARD)
-    val isDefaultChrome = LocalDefaultChrome.current
-    val artworkStyle = if (isDefaultChrome && rawArtworkStyle != PlayerArtworkStyle.VINYL_SLEEVE) {
-        PlayerArtworkStyle.CARD
-    } else {
-        rawArtworkStyle
-    }
+    val artworkStyle = rawArtworkStyle
     val coverStyle = artworkStyle.coverStyle()
     val vinylTonearm by rememberPreference(VinylTonearmKey, defaultValue = true)
     val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -701,10 +696,10 @@ private fun ThumbnailItem(
                 .width(sleeveSize)
                 .aspectRatio(animatedAspect)
                 .then(
-                    if (isCurrentItem && !videoActive) {
+                    if (isCurrentItem) {
                         Modifier.playerArtworkDockTarget(
                             dock = artworkDock,
-                            cornerRadius = dockCornerRadius,
+                            cornerRadius = if (videoActive) 16.dp else dockCornerRadius,
                         )
                     } else {
                         Modifier

@@ -405,14 +405,6 @@
     <string name="status_online">Na mreÅ¾i</string>
     <string name="status_offline">Van mreÅ¾e</string>
     <string name="status_checking">Provera...</string>
-    <string name="recognition_notification_channel_name">Prepoznavanje muzike</string>
-    <string name="recognition_notification_channel_desc">Prikazuje obaveÅ¡tenje tokom prepoznavanja pesme iz brzih podeÅ¡avanja</string>
-    <string name="recognition_notification_listening">OsluÅ¡kivanje muzike...</string>
-    <string name="recognition_notification_processing">Prepoznavanje...</string>
-    <string name="recognition_notification_no_match">Nije pronaÄ‘eno podudaranje</string>
-    <string name="recognition_notification_failed">Prepoznavanje nije uspelo</string>
-    <string name="listen_on_chorus_music">SluÅ¡aj na Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Prepoznaj muziku</string>
     <string name="listenbrainz_scrobbling">ListenBrainz skroblovanje</string>
     <string name="listenbrainz_scrobbling_description">Automatski Å¡alje presluÅ¡ane numere na ListenBrainz</string>
     <string name="set_listenbrainz_token">Postavi ListenBrainz token</string>

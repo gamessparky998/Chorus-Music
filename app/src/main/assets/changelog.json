@@ -1,33 +1,27 @@
 {
-  "description": "Welcome to Chorus Music v1.2.3! This release graduates the Lock Screen Player into production with full-screen interactive Clock & AOD customisation, iOS optical Liquid Glass shaders, 20 bundled + custom .ttf font importing, AMOLED burn-in protection, and major offline playback and artwork reliability fixes.",
+  "description": "Chorus Music v2.0 refreshes the player with Fluid and Solid styles, adds new artwork options, a dedicated Explore page with charts and albums, Online and Library search, voice search, an updated startup updater, improved lyrics and music videos, and Pocket Mode.",
   "image": "",
   "changelog": [
     {
       "title": "New Features & Improvements",
       "items": [
-        "Lock Screen & AOD Customiser: Live full-bleed preview canvas with OS clock face presets (iOS, One UI, Nothing OS, Pixel, and Customise) and instant hold-to-peek inspection",
-        "iOS Liquid Glass Clock: Real-time optical Liquid Glass refraction with specular rim highlights, album-palette color absorption, and smooth scaling on Android 13+",
-        "Always-On Display (AOD): Choose between Pure AMOLED Black (#000000) for zero battery drain or iOS Dimmed Wallpaper with adjustable artwork dimness (10%–95%)",
-        "AMOLED Burn-In Protection: Automatically shifts clock and playback controls every 60 seconds on Always-On Display to preserve OLED panels",
-        "Custom Font Importer: Import and preview your own .ttf font files directly from device storage alongside 20 bundled premium open-source typefaces",
-        "Collapsible Dimension Sliders: Fine-tune Clock Height, Width, Spacing, and Digit Width with intuitive drop-up adjustment drawers",
-        "Clean Production Player: Removed foreground album art tiles so controls and clock sit cleanly over full-bleed ambient artwork with status-bar cutout safety",
-        "Dedicated Settings Category: Added a dedicated 'Lock Screen & AOD' category in Settings with quick toggles, overlay permission guidance, and live customisation"
+        "Fluid and Solid Player Styles: Added two distinct player experiences: Fluid brings flowing visuals and seamless gestures, while Solid offers a grounded layout, tactile covers, and a bottom queue dock",
+        "Artwork and Player Customization: Added Card, immersive full-screen, vinyl record and sleeve, and Clover artwork styles, plus an optional tonearm; customize backgrounds, button colors, and slider appearance",
+        "Explore and Charts: Added a dedicated destination in the main navigation with Explore, Charts, and Albums tabs for mood and genre discovery, recommendations, charts, and new releases",
+        "Online and Library Search: Split search into Online for the streaming catalog and Library for your collection; Library search covers songs, albums, artists, and playlists, with quick item actions",
+        "Voice Search: Added microphone search that uses the language set on your phone",
+        "Startup Update Window: Shows the version, release date, download size, and a short summary; open the updater for full release details, or choose Later or Update Now",
+        "Synced Lyrics and Music Videos: Expanded lyrics sources, improved lyric timing, and refined music-video playback, matching, and overlays",
+        "Playlist Artwork Tools: Added options to refresh playlist artwork and retry images that fail to load",
+        "Pocket Mode: Helps prevent accidental touches while your phone is in a pocket, including on the lock screen and Always-On Display"
       ]
     },
     {
       "title": "Bug Fixes & Refinements",
       "items": [
-        "Material 3 Theme Harmonization: Lock Screen Player cards, sliders, customiser bottom drawer, dimension panels, and chips now strictly adopt the app's dynamic Material You color scheme in both Light and Dark mode, removing hardcoded dark surfaces",
-        "Opt-In Always-On Display: AOD now defaults to disabled so regular music playback does not unexpectedly black out or dim the player screen after 30 seconds of inactivity",
-        "Universal Background Lock Screen Wake: Hardened background lock screen wake with direct activity launch, universal pending intents, and high-priority alarm-elevated full-screen intents so the player wakes reliably across all Android devices and OEMs",
-        "Dynamic Overlay Permission Handling: Added robust fallback routing across OEM skins (One UI, MIUI/HyperOS, ColorOS, OriginOS, Pixel, Nothing OS) and reactive ON_RESUME detection so the permission card instantly dismisses once granted",
-        "Offline List Playback: Fixed queue index shift when tapping songs deep in Downloaded, Cached, Library, and Local lists with filters active",
-        "Offline Home Queue: Downloaded track cards on the Home screen now correctly queue all downloaded songs starting from the tapped track",
-        "Artwork Rescue Fallback: Added multi-resolution disk-cache rescue, embedded local audio tag fallback, and clean placeholders so album art never displays blank",
-        "High-DPI Shader Polish: Eliminated interior digit pixellation and edge banding artifacts on high-resolution displays",
-        "Biometric Warning Fixes: Modernized biometric authentication checks and suppressed legacy Android framework deprecations",
-        "UI Cleanup & Polish: Added clear Beta indicator badge in Appearance Settings and updated developer credits in About"
+        "Music Video Playback: Improved video matching and stream selection so switching from a song finds a playable video more reliably",
+        "Player, Queue, and Artwork: Refined playback transitions, queue interactions, artwork animations, and image loading",
+        "Lock Screen and Interface: Polished lock-screen controls, Always-On Display previews, player visuals, and library and album screens"
       ]
     }
   ]

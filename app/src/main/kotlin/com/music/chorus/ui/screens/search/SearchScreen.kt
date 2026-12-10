@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.content.ContextCompat
@@ -260,7 +261,7 @@ fun SearchScreen(
                     },
                     placeholder = when (searchSource) {
                         SearchSource.LOCAL -> "Library"
-                        SearchSource.ONLINE -> "Chorus Music"
+                        SearchSource.ONLINE -> stringResource(pushkar.chorus.music.R.string.search_online)
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -274,7 +275,7 @@ fun SearchScreen(
                 exit = fadeOut() + shrinkVertically(),
             ) {
                 PillSegmentedControl(
-                    options = listOf("Chorus Music", "Library"),
+                    options = listOf("Online", "Library"),
                     selectedIndex = if (searchSource == SearchSource.ONLINE) 0 else 1,
                     onSelect = { index ->
                         searchSource = if (index == 0) SearchSource.ONLINE else SearchSource.LOCAL

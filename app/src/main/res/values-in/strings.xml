@@ -384,14 +384,6 @@
     <string name="status_online">Daring</string>
     <string name="status_offline">Luring</string>
     <string name="status_checking">Memeriksa...</string>
-    <string name="recognition_notification_channel_name">Pengenalan musik</string>
-    <string name="recognition_notification_channel_desc">Menampilkan notifikasi saat mengidentifikasi lagu dari setelan cepat</string>
-    <string name="recognition_notification_listening">Mendengarkan musik...</string>
-    <string name="recognition_notification_processing">Mengidentifikasi...</string>
-    <string name="recognition_notification_no_match">Tidak ditemukan kecocokan</string>
-    <string name="recognition_notification_failed">Pengenalan gagal</string>
-    <string name="listen_on_chorus_music">Dengarkan di Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Kenali musik</string>
     <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Secara otomatis mengirim lagu yang telah Anda dengarkan ke ListenBrainz</string>
     <string name="set_listenbrainz_token">Atur Token ListenBrainz</string>

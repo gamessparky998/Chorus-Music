@@ -999,12 +999,18 @@ fun BottomSheetPlayer(
     val isBgLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val activeFullBleedArt = artworkStyle == pushkar.chorus.music.constants.PlayerArtworkStyle.FULL_BLEED
     val songFullBleedMode = activeFullBleedArt && !isBgLandscape && !videoMode
+    val fullBleedCardProgress = if (songFullBleedMode) {
+        defaultCollapseProgress().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
     LaunchedEffect(videoMode, enableCanvas) {
         // Clear stale canvas frame if shifting modes
     }
     val statusTopPx = with(heroDensity) { WindowInsets.systemBars.getTop(heroDensity).toFloat() }
     val heroHeightPx = statusTopPx + (restingUpperBoxHeightPx.takeIf { it > 0 }?.toFloat() ?: 900f) * 0.92f
-    val useFullBleedDockTarget = songFullBleedMode && !backgroundThumbnailUrl.isNullOrBlank()
+    val useFullBleedDockTarget =
+        songFullBleedMode && fullBleedCardProgress < 0.5f && !backgroundThumbnailUrl.isNullOrBlank()
     val artworkDock = remember(state, heroDensity) {
         PlayerArtworkDock(
             progress = { state.progress },
@@ -1073,6 +1079,9 @@ fun BottomSheetPlayer(
                 artworkUrl = backgroundThumbnailUrl,
                 localMediaId = mediaMetadata?.id,
                 cropArtwork = true,
+                artworkStyle = artworkStyle,
+                isPlaying = effectiveIsPlaying,
+                isVideo = videoMode,
             )
             if (showVideoQualitySheet) {
                 VideoQualitySheet(
@@ -1082,13 +1091,8 @@ fun BottomSheetPlayer(
         },
     ) {
     CompositionLocalProvider(
-        LocalDefaultChrome provides !showVideoFullscreen,
-        LocalChromeSoftened provides (
-            !showVideoFullscreen &&
-                !isDefaultOverlayOpen &&
-                (defaultPlayerTheme == pushkar.chorus.music.constants.DefaultPlayerTheme.MESH ||
-                    defaultPlayerTheme == pushkar.chorus.music.constants.DefaultPlayerTheme.LEGACY)
-            ),
+        LocalDefaultChrome provides false,
+        LocalChromeSoftened provides false,
         LocalDefaultGradientColors provides gradientColors,
     ) {
     val isDarkPlayerSurface = true
@@ -1105,7 +1109,7 @@ fun BottomSheetPlayer(
     val popoverDividerColor = if (isDarkPlayerSurface) Color.White.copy(alpha = 0.09f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
 
     val artScale by animateFloatAsState(
-        targetValue = if (!effectiveIsPlaying && !videoMode) 0.86f else 1f,
+        targetValue = if (!effectiveIsPlaying && !videoMode) 0.94f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessLow
@@ -1398,7 +1402,7 @@ fun BottomSheetPlayer(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .layout { measurable, constraints ->
-                                    val p = defaultCollapseProgress().coerceIn(0f, 1f)
+                                    val p = 0f
                                     val fullW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                                     val fullH = heroHeightPx.coerceAtLeast(1f)
                                     val thumbSizePx = 48.dp.toPx()
@@ -1422,8 +1426,8 @@ fun BottomSheetPlayer(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        alpha = state.progress.coerceIn(0f, 1f)
-                                        val corner = androidx.compose.ui.unit.lerp(0.dp, 8.dp, defaultCollapseProgress()).toPx()
+                                        alpha = state.progress.coerceIn(0f, 1f) * (1f - fullBleedCardProgress)
+                                        val corner = androidx.compose.ui.unit.lerp(0.dp, 16.dp, fullBleedCardProgress).toPx()
                                         shape = RoundedCornerShape(corner)
                                         clip = true
                                     }
@@ -1668,7 +1672,7 @@ fun BottomSheetPlayer(
                                 val targetCenterY = with(density) { (6.dp + 24.dp).toPx() }
                                 val targetThumbPx = with(density) { (if (videoMode) thumbWidthDp else 48.dp).toPx() }
                                 val effectiveCardScale = if (videoMode) 1f else artScale + (1f - artScale) * defaultCollapseProgress()
-                                val heroHideInResting = songFullBleedMode
+                                val immersiveCardReady = songFullBleedMode && fullBleedCardProgress >= 0.99f
                                 val reservedBottomDp = with(density) { headerRowHeightPx.toDp() } + 14.dp
                                 val topPadPx = with(density) { 8.dp.toPx() }
                                 Box(
@@ -1688,12 +1692,10 @@ fun BottomSheetPlayer(
                                             scaleY = s
                                             translationX = (targetCenterX - size.width / 2f) * p
                                             translationY = (targetCenterY - (topPadPx + size.height / 2f)) * p
-                                            if (heroHideInResting) {
-                                                alpha = 0f
-                                            }
+                                            alpha = if (songFullBleedMode) fullBleedCardProgress else 1f
                                         }
                                         .then(
-                                            if (isDefaultOverlayOpen && !heroHideInResting) {
+                                            if (isDefaultOverlayOpen && (!songFullBleedMode || immersiveCardReady)) {
                                                 Modifier.clickable(
                                                     interactionSource = remember { MutableInteractionSource() },
                                                     indication = null,

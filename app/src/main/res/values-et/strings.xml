@@ -394,14 +394,6 @@
     <string name="status_online">VÃµrgus</string>
     <string name="status_offline">VÃµrguÃ¼henduseta</string>
     <string name="status_checking">Kontrollimine...</string>
-    <string name="recognition_notification_channel_name">Muusika tuvastamine</string>
-    <string name="recognition_notification_channel_desc">NÃ¤itab teavitust laulu tuvastamisel kiirseadetest</string>
-    <string name="recognition_notification_listening">Kuulan muusikat...</string>
-    <string name="recognition_notification_processing">Tuvastamine...</string>
-    <string name="recognition_notification_no_match">Vastet ei leitud</string>
-    <string name="recognition_notification_failed">Tuvastamine ebaÃµnnestus</string>
-    <string name="listen_on_chorus_music">Kuula Chorus Musicus</string>
-    <string name="qs_tile_music_recognizer">Tuvasta muusika</string>
     <string name="listenbrainz_scrobbling">ListenBrainz scrobbling</string>
     <string name="listenbrainz_scrobbling_description">Esita automaatselt kuulatud lood ListenBrainzile</string>
     <string name="set_listenbrainz_token">MÃ¤Ã¤ra ListenBrainz luba</string>

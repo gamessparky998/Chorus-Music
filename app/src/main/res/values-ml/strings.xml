@@ -394,14 +394,6 @@
     <string name="status_online">à´“àµºà´²àµˆàµ»</string>
     <string name="status_offline">à´“à´«àµâ€Œà´²àµˆàµ»</string>
     <string name="status_checking">à´ªà´°à´¿à´¶àµ‹à´§à´¿à´•àµà´•àµà´¨àµà´¨àµ...</string>
-    <string name="recognition_notification_channel_name">à´¸à´‚à´—àµ€à´¤à´‚ à´¤à´¿à´°à´¿à´šàµà´šà´±à´¿à´¯àµ½</string>
-    <string name="recognition_notification_channel_desc">à´¦àµà´°àµà´¤ à´•àµà´°à´®àµ€à´•à´°à´£à´™àµà´™à´³à´¿àµ½ à´¨à´¿à´¨àµà´¨àµ à´’à´°àµ à´—à´¾à´¨à´‚ à´¤à´¿à´°à´¿à´šàµà´šà´±à´¿à´¯àµà´®àµà´ªàµ‹àµ¾ à´…à´±à´¿à´¯à´¿à´ªàµà´ªàµ à´•à´¾à´£à´¿à´•àµà´•àµà´¨àµà´¨àµ</string>
-    <string name="recognition_notification_listening">à´¸à´‚à´—àµ€à´¤à´¤àµà´¤à´¿à´¨à´¾à´¯à´¿ à´¶àµà´°à´µà´¿à´•àµà´•àµà´¨àµà´¨àµ...</string>
-    <string name="recognition_notification_processing">à´¤à´¿à´°à´¿à´šàµà´šà´±à´¿à´¯àµà´¨àµà´¨àµ...</string>
-    <string name="recognition_notification_no_match">à´ªàµŠà´°àµà´¤àµà´¤à´®àµŠà´¨àµà´¨àµà´‚ à´•à´£àµà´Ÿàµ†à´¤àµà´¤à´¿à´¯à´¿à´²àµà´²</string>
-    <string name="recognition_notification_failed">à´¤à´¿à´°à´¿à´šàµà´šà´±à´¿à´¯àµ½ à´ªà´°à´¾à´œà´¯à´ªàµà´ªàµ†à´Ÿàµà´Ÿàµ</string>
-    <string name="listen_on_chorus_music">Chorus Music-àµ½ à´•àµ‡àµ¾à´•àµà´•àµà´•</string>
-    <string name="qs_tile_music_recognizer">à´¸à´‚à´—àµ€à´¤à´‚ à´¤à´¿à´°à´¿à´šàµà´šà´±à´¿à´¯àµà´•</string>
     <string name="listenbrainz_scrobbling">ListenBrainz à´¸àµà´•àµà´°àµ‹à´¬àµà´²à´¿à´‚à´—àµ</string>
     <string name="listenbrainz_scrobbling_description">à´¨à´¿à´™àµà´™àµ¾ à´•àµ‡à´Ÿàµà´Ÿ à´Ÿàµà´°à´¾à´•àµà´•àµà´•àµ¾ à´¸àµà´µà´¯à´®àµ‡à´µ ListenBrainz-à´²àµ‡à´•àµà´•àµ à´¸à´®àµ¼à´ªàµà´ªà´¿à´•àµà´•àµà´•</string>
     <string name="set_listenbrainz_token">ListenBrainz à´Ÿàµ‹à´•àµà´•àµº à´¸à´œàµà´œà´®à´¾à´•àµà´•àµà´•</string>

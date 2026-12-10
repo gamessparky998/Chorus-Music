@@ -82,6 +82,7 @@ import pushkar.chorus.music.ui.component.Material3MenuItemData
 import pushkar.chorus.music.ui.component.NewAction
 import pushkar.chorus.music.ui.component.NewActionGrid
 import pushkar.chorus.music.ui.component.SongListItem
+import pushkar.chorus.music.ui.utils.prefetchArtwork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -584,10 +585,15 @@ fun AlbumMenu(
                         onClick = {
                             refetchIconDegree -= 360
                             scope.launch(Dispatchers.IO) {
-                                YouTube.album(album.id).onSuccess {
+                                YouTube.album(album.id).onSuccess { albumPage ->
                                     database.transaction {
-                                        update(album.album, it, album.artists)
+                                        update(album.album, albumPage, album.artists)
                                     }
+                                    prefetchArtwork(
+                                        context,
+                                        listOf(albumPage.album.thumbnail) + songs.map { song -> song.thumbnailUrl },
+                                        forceRefresh = true,
+                                    )
                                 }
                             }
                         }

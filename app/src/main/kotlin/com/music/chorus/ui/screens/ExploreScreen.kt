@@ -358,6 +358,7 @@ private fun AlbumsTabContent(
             pushkar.chorus.music.ui.component.shimmer.ShimmerHost(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(top = contentPadding.calculateTopPadding())
                     .padding(horizontal = 12.dp, vertical = 12.dp)
             ) {
                 repeat(3) {
@@ -396,7 +397,7 @@ private fun AlbumsTabContent(
             columns = GridCells.Adaptive(minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp),
             contentPadding = PaddingValues(
                 start = 12.dp,
-                top = 12.dp,
+                top = 12.dp + contentPadding.calculateTopPadding(),
                 end = 12.dp,
                 bottom = 12.dp + contentPadding.calculateBottomPadding()
             ),

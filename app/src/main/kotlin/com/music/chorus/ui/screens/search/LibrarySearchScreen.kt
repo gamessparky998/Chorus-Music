@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +67,9 @@ import pushkar.chorus.music.ui.component.EmptyPlaceholder
 import pushkar.chorus.music.ui.component.LocalMenuState
 import pushkar.chorus.music.ui.component.PlaylistListItem
 import pushkar.chorus.music.ui.component.SongListItem
+import pushkar.chorus.music.ui.menu.AlbumMenu
+import pushkar.chorus.music.ui.menu.ArtistMenu
+import pushkar.chorus.music.ui.menu.PlaylistMenu
 import pushkar.chorus.music.ui.menu.SongMenu
 import pushkar.chorus.music.utils.listItemShape
 import pushkar.chorus.music.viewmodels.LibrarySearchFilter
@@ -89,6 +93,7 @@ fun LibrarySearchScreen(
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val menuState = LocalMenuState.current
+    val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
 
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
@@ -100,11 +105,14 @@ fun LibrarySearchScreen(
 
     val lazyListState = rememberLazyListState()
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
+    LaunchedEffect(lazyListState, keyboardController) {
+        snapshotFlow {
+            lazyListState.firstVisibleItemIndex > 0 ||
+                lazyListState.firstVisibleItemScrollOffset > 0
+        }
             .drop(1)
-            .collect {
-                keyboardController?.hide()
+            .collect { hasScrolled ->
+                if (hasScrolled) keyboardController?.hide()
             }
     }
 
@@ -409,28 +417,115 @@ fun LibrarySearchScreen(
                             isActive = item.id == mediaMetadata?.album?.id,
                             isPlaying = isPlaying,
                             shape = itemShape,
-                            modifier = Modifier.clickable {
-                                onDismiss()
-                                navController.navigateToAlbum(item.id)
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {
+                                        menuState.show {
+                                            AlbumMenu(
+                                                originalAlbum = item,
+                                                navController = navController,
+                                                onDismiss = menuState::dismiss,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.more_vert),
+                                        contentDescription = null,
+                                    )
+                                }
                             },
+                            modifier = Modifier.combinedClickable(
+                                onClick = {
+                                    onDismiss()
+                                    navController.navigateToAlbum(item.id)
+                                },
+                                onLongClick = {
+                                    menuState.show {
+                                        AlbumMenu(
+                                            originalAlbum = item,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            ),
                         )
 
                         is Artist -> ArtistListItem(
                             artist = item,
                             shape = itemShape,
-                            modifier = Modifier.clickable {
-                                onDismiss()
-                                navController.navigateToArtist(item.id)
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {
+                                        menuState.show {
+                                            ArtistMenu(
+                                                originalArtist = item,
+                                                coroutineScope = coroutineScope,
+                                                onDismiss = menuState::dismiss,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.more_vert),
+                                        contentDescription = null,
+                                    )
+                                }
                             },
+                            modifier = Modifier.combinedClickable(
+                                onClick = {
+                                    onDismiss()
+                                    navController.navigateToArtist(item.id)
+                                },
+                                onLongClick = {
+                                    menuState.show {
+                                        ArtistMenu(
+                                            originalArtist = item,
+                                            coroutineScope = coroutineScope,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            ),
                         )
 
                         is Playlist -> PlaylistListItem(
                             playlist = item,
                             shape = itemShape,
-                            modifier = Modifier.clickable {
-                                onDismiss()
-                                navController.navigate("local_playlist/${item.id}")
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {
+                                        menuState.show {
+                                            PlaylistMenu(
+                                                playlist = item,
+                                                coroutineScope = coroutineScope,
+                                                onDismiss = menuState::dismiss,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.more_vert),
+                                        contentDescription = null,
+                                    )
+                                }
                             },
+                            modifier = Modifier.combinedClickable(
+                                onClick = {
+                                    onDismiss()
+                                    navController.navigate("local_playlist/${item.id}")
+                                },
+                                onLongClick = {
+                                    menuState.show {
+                                        PlaylistMenu(
+                                            playlist = item,
+                                            coroutineScope = coroutineScope,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            ),
                         )
                     }
                 }

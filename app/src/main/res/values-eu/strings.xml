@@ -385,14 +385,6 @@
     <string name="status_online">Linean</string>
     <string name="status_offline">Lineaz kanpo</string>
     <string name="status_checking">Egiaztatzen...</string>
-    <string name="recognition_notification_channel_name">Musika-ezagutza</string>
-    <string name="recognition_notification_channel_desc">Jakinarazpen bat erakusten du ezarpen azkarretatik abesti bat identifikatzen den bitartean</string>
-    <string name="recognition_notification_listening">Musika entzuten...</string>
-    <string name="recognition_notification_processing">Identifikatzen...</string>
-    <string name="recognition_notification_no_match">Ez da bat datorrenik aurkitu</string>
-    <string name="recognition_notification_failed">Ezin izan da ezagutu</string>
-    <string name="listen_on_chorus_music">Entzun Chorus Music-en</string>
-    <string name="qs_tile_music_recognizer">Ezagutu musika</string>
     <string name="listenbrainz_scrobbling">ListenBrainz scrobbling-a</string>
     <string name="listenbrainz_scrobbling_description">Bidali automatikoki entzundako pistak ListenBrainz-era</string>
     <string name="set_listenbrainz_token">Ezarri ListenBrainz tokena</string>

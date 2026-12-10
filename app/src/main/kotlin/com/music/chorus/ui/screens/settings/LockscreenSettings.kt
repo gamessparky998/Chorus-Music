@@ -1792,10 +1792,6 @@ private fun LockscreenCustomiserCanvas(
     val isDimmedWallpaperAod = isAod && aodStyle == LockscreenAodStyle.IOS_DIMMED
     val isClockFocus = focusMode == CustomiserFocusMode.CLOCK
 
-    val previewMainPlayerStyle by rememberEnumPreference(
-        pushkar.chorus.music.constants.PlayerStyleKey,
-        defaultValue = pushkar.chorus.music.constants.PlayerStyle.DEFAULT,
-    )
     val previewArtworkStyle by rememberEnumPreference(
         pushkar.chorus.music.constants.PlayerArtworkStyleKey,
         defaultValue = pushkar.chorus.music.constants.PlayerArtworkStyle.CARD,
@@ -1857,14 +1853,6 @@ private fun LockscreenCustomiserCanvas(
     val previewMediaMetadata = previewPlayerConnection?.mediaMetadata?.collectAsState()?.value
     var previewCanvasFrame by remember(artworkUrl, previewMediaMetadata?.id) {
         mutableStateOf<android.graphics.Bitmap?>(null)
-    }
-    val effectivePreviewArtworkStyle = if (
-        previewMainPlayerStyle == pushkar.chorus.music.constants.PlayerStyle.DEFAULT &&
-        previewArtworkStyle != pushkar.chorus.music.constants.PlayerArtworkStyle.VINYL_SLEEVE
-    ) {
-        pushkar.chorus.music.constants.PlayerArtworkStyle.CARD
-    } else {
-        previewArtworkStyle
     }
     val previewDimmedFilter = remember(isDimmedWallpaperAod) {
         if (isDimmedWallpaperAod) {
@@ -2211,7 +2199,7 @@ private fun LockscreenCustomiserCanvas(
                                 val previewArtSize = minOf(maxWidth - 16.dp, maxHeight - 4.dp).coerceIn(96.dp, 260.dp)
                                 pushkar.chorus.music.ui.screens.lockscreen.LockscreenStyledArtwork(
                                     artworkUrl = artworkUrl,
-                                    artworkStyle = effectivePreviewArtworkStyle,
+                                    artworkStyle = previewArtworkStyle,
                                     cornerRadiusDp = previewCornerRadius,
                                     vinylTonearm = previewVinylTonearm,
                                     cropAlbumArt = previewCropArt,

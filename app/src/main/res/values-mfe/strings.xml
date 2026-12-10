@@ -384,14 +384,6 @@
     <string name="status_online">An-lign</string>
     <string name="status_offline">Dezor-lign</string>
     <string name="status_checking">Pe verifie...</string>
-    <string name="recognition_notification_channel_name">Rekonesans mizik</string>
-    <string name="recognition_notification_channel_desc">Afis enn notifikasion pandan idantifikasion enn sante depi paramet rapid</string>
-    <string name="recognition_notification_listening">Pe ekout mizik...</string>
-    <string name="recognition_notification_processing">Pe idantifie...</string>
-    <string name="recognition_notification_no_match">Okenn korespondans pa finn trouve</string>
-    <string name="recognition_notification_failed">Rekonesans finn fel</string>
-    <string name="listen_on_chorus_music">Ekoute lor Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Rekonet mizik</string>
     <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Avoy otomatikman ou bann morso ekoute lor ListenBrainz</string>
     <string name="set_listenbrainz_token">Definir zeton ListenBrainz</string>

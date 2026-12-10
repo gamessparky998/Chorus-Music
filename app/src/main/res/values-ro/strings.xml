@@ -405,14 +405,6 @@
     <string name="status_online">Online</string>
     <string name="status_offline">Offline</string>
     <string name="status_checking">Se verificÄƒ...</string>
-    <string name="recognition_notification_channel_name">RecunoaÈ™terea muzicii</string>
-    <string name="recognition_notification_channel_desc">AfiÈ™eazÄƒ o notificare Ã®n timpul identificÄƒrii unei melodii din setÄƒrile rapide</string>
-    <string name="recognition_notification_listening">Se ascultÄƒ muzica...</string>
-    <string name="recognition_notification_processing">Se identificÄƒ...</string>
-    <string name="recognition_notification_no_match">Nu s-a gÄƒsit nicio potrivire</string>
-    <string name="recognition_notification_failed">RecunoaÈ™terea a eÈ™uat</string>
-    <string name="listen_on_chorus_music">AscultÄƒ Ã®n Chorus Music</string>
-    <string name="qs_tile_music_recognizer">RecunoaÈ™te muzica</string>
     <string name="listenbrainz_scrobbling">Scrobbling ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Trimite automat cÄƒtre ListenBrainz piesele pe care le-ai ascultat</string>
     <string name="set_listenbrainz_token">SeteazÄƒ tokenul ListenBrainz</string>

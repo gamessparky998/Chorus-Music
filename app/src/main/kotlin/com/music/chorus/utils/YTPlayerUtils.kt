@@ -902,7 +902,14 @@ object YTPlayerUtils {
         formats: List<PlayerResponse.StreamingData.Format>,
         maxHeight: Int,
     ): PlayerResponse.StreamingData.Format? {
-        val videoOnly = formats.filter { !it.isAudio && it.mimeType.startsWith("video/") && (it.height ?: 0) >= 240 }
+        val videoOnly = formats.filter { format ->
+            val width = format.width ?: return@filter false
+            val height = format.height ?: return@filter false
+            !format.isAudio &&
+                format.mimeType.startsWith("video/") &&
+                height >= 240 &&
+                width.toFloat() / height >= MIN_VIDEO_ASPECT
+        }
         if (videoOnly.isEmpty()) return null
         val withinCap = videoOnly.filter { (it.height ?: Int.MAX_VALUE) <= maxHeight }.ifEmpty { videoOnly }
         val mp4Preferred = withinCap.filter { it.mimeType.startsWith("video/mp4") }.ifEmpty { withinCap }
@@ -919,9 +926,20 @@ object YTPlayerUtils {
             .distinctBy { it.clientName }
             .filterNot { it.clientName in skipClients }
 
+        val sessionId = if (YouTube.cookie != null) YouTube.dataSyncId else YouTube.visitorData
+        var cachedPoToken: PoTokenResult? = null
+        var attemptedPoToken = false
+
         for (client in clients) {
             val sigTimestamp = if (client.useSignatureTimestamp) getSignatureTimestampOrNull(videoId).timestamp else null
-            val response = YouTube.player(videoId, null, client, sigTimestamp, null).getOrNull() ?: continue
+            if (client.useWebPoTokens && !attemptedPoToken && sessionId != null) {
+                attemptedPoToken = true
+                cachedPoToken = runCatching {
+                    poTokenGenerator.getWebClientPoToken(videoId, sessionId)
+                }.getOrNull()
+            }
+            val playerPoToken = if (client.useWebPoTokens) cachedPoToken?.playerRequestPoToken else null
+            val response = YouTube.player(videoId, null, client, sigTimestamp, playerPoToken).getOrNull() ?: continue
             if (response.playabilityStatus.status != "OK") continue
             val resolvedResponse = YouTube.newPipePlayer(videoId, response) ?: response
             val adaptive = resolvedResponse.streamingData?.adaptiveFormats.orEmpty()
@@ -931,9 +949,14 @@ object YTPlayerUtils {
             if (width <= 0 || height <= 0) continue
             val aspect = width.toFloat() / height.toFloat()
             // Static square Art Tracks are not real music videos
-            if (aspect < MIN_VIDEO_ASPECT) return null
-            val url = findUrlOrNull(format, videoId, resolvedResponse, skipNewPipe = false, videoOnly = true) ?: continue
-            if (!validateStatus(url, format.contentLength, "video_${client.clientName}")) continue
+            if (aspect < MIN_VIDEO_ASPECT) continue
+            val rawUrl = findUrlOrNull(format, videoId, resolvedResponse, skipNewPipe = false, videoOnly = true) ?: continue
+            val url = if (client.useWebPoTokens && cachedPoToken?.streamingDataPoToken != null && !rawUrl.contains("pot=")) {
+                val sep = if ('?' in rawUrl) '&' else '?'
+                "$rawUrl${sep}pot=${cachedPoToken.streamingDataPoToken}"
+            } else {
+                rawUrl
+            }
             val heights = adaptive
                 .filter { !it.isAudio && it.mimeType.startsWith("video/") && (it.height ?: 0) >= 240 }
                 .mapNotNull { it.height }

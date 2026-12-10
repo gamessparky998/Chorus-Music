@@ -405,14 +405,6 @@
     <string name="status_online">Prisijungta</string>
     <string name="status_offline">Neprisijungta</string>
     <string name="status_checking">Tikrinama...</string>
-    <string name="recognition_notification_channel_name">Muzikos atpaÅ¾inimas</string>
-    <string name="recognition_notification_channel_desc">Rodo praneÅ¡imÄ…, kol daina atpaÅ¾Ä¯stama iÅ¡ sparÄiÅ³jÅ³ nustatymÅ³</string>
-    <string name="recognition_notification_listening">Klausomasi muzikos...</string>
-    <string name="recognition_notification_processing">AtpaÅ¾Ä¯stama...</string>
-    <string name="recognition_notification_no_match">AtitikmenÅ³ nerasta</string>
-    <string name="recognition_notification_failed">AtpaÅ¾inti nepavyko</string>
-    <string name="listen_on_chorus_music">Klausytis per â€žChorus Musicâ€œ</string>
-    <string name="qs_tile_music_recognizer">AtpaÅ¾inti muzikÄ…</string>
     <string name="listenbrainz_scrobbling">â€žListenBrainzâ€œ klausymÅ³ registravimas</string>
     <string name="listenbrainz_scrobbling_description">AutomatiÅ¡kai siÅ³sti klausytus kÅ«rinius Ä¯ â€žListenBrainzâ€œ</string>
     <string name="set_listenbrainz_token">Nustatyti â€žListenBrainzâ€œ prieigos raktÄ…</string>

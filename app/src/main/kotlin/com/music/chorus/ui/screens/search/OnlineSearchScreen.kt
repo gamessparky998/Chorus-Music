@@ -127,11 +127,14 @@ fun OnlineSearchScreen(
 
     val lazyListState = rememberLazyListState()
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
+    LaunchedEffect(lazyListState, keyboardController) {
+        snapshotFlow {
+            lazyListState.firstVisibleItemIndex > 0 ||
+                lazyListState.firstVisibleItemScrollOffset > 0
+        }
             .drop(1)
-            .collect {
-                keyboardController?.hide()
+            .collect { hasScrolled ->
+                if (hasScrolled) keyboardController?.hide()
             }
     }
 

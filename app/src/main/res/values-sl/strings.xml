@@ -433,14 +433,6 @@
     <string name="status_online">Dosegljivo</string>
     <string name="status_offline">Nedosegljivo</string>
     <string name="status_checking">Preverjanje ...</string>
-    <string name="recognition_notification_channel_name">Prepoznavanje glasbe</string>
-    <string name="recognition_notification_channel_desc">PrikaÅ¾e obvestilo med prepoznavanjem skladbe prek hitrih nastavitev</string>
-    <string name="recognition_notification_listening">PosluÅ¡anje glasbe ...</string>
-    <string name="recognition_notification_processing">Prepoznavanje ...</string>
-    <string name="recognition_notification_no_match">Ni najdenih zadetkov</string>
-    <string name="recognition_notification_failed">Prepoznavanje ni uspelo</string>
-    <string name="listen_on_chorus_music">PosluÅ¡aj v aplikaciji Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Prepoznaj glasbo</string>
     <string name="listenbrainz_scrobbling">BeleÅ¾enje posluÅ¡anja v ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Samodejno poÅ¡iljajte posluÅ¡ane skladbe v ListenBrainz</string>
     <string name="set_listenbrainz_token">Nastavi Å¾eton ListenBrainz</string>

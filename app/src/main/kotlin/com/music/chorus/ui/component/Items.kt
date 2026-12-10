@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.foundation.border
@@ -307,6 +308,7 @@ fun GridItem(
     thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
+    trailingContent: @Composable BoxScope.() -> Unit = {},
 ) {
     val gridHeight = currentGridThumbnailHeight()
     Column(
@@ -330,6 +332,7 @@ fun GridItem(
                 .aspectRatio(thumbnailRatio)
         ) {
             thumbnailContent()
+            trailingContent()
         }
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -354,6 +357,7 @@ fun GridItem(
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
     textAlign: TextAlign = TextAlign.Start,
+    trailingContent: @Composable BoxScope.() -> Unit = {},
 ) = GridItem(
     modifier = modifier,
     title = {
@@ -382,7 +386,8 @@ fun GridItem(
     },
     thumbnailContent = thumbnailContent,
     thumbnailRatio = thumbnailRatio,
-    fillMaxWidth = fillMaxWidth
+    fillMaxWidth = fillMaxWidth,
+    trailingContent = trailingContent,
 )
 
 @Composable
@@ -594,6 +599,7 @@ fun ArtistGridItem(
         }
     },
     fillMaxWidth: Boolean = false,
+    trailingContent: @Composable BoxScope.() -> Unit = {},
 ) = GridItem(
     title = artist.artist.name,
     subtitle = if (artist.songCount > 0) pluralStringResource(
@@ -623,6 +629,7 @@ fun ArtistGridItem(
         )
     },
     fillMaxWidth = fillMaxWidth,
+    trailingContent = trailingContent,
     modifier = modifier
 )
 
@@ -748,6 +755,7 @@ fun AlbumGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
+    trailingContent: @Composable BoxScope.() -> Unit = {},
 ) = GridItem(
     title = {
         Text(
@@ -796,6 +804,7 @@ fun AlbumGridItem(
         )
     },
     fillMaxWidth = fillMaxWidth,
+    trailingContent = trailingContent,
     modifier = modifier
 )
 
@@ -946,6 +955,7 @@ fun PlaylistGridItem(
         Icon.Download(downloadState)
     },
     fillMaxWidth: Boolean = false,
+    trailingContent: @Composable BoxScope.() -> Unit = {},
 ) = GridItem(
     title = {
         Text(
@@ -1014,6 +1024,7 @@ fun PlaylistGridItem(
         )
     },
     fillMaxWidth = fillMaxWidth,
+    trailingContent = trailingContent,
     modifier = modifier
 )
 
@@ -1362,7 +1373,8 @@ fun ItemThumbnail(
     fallbackAudioUri: String? = null,
 ) {
     val cropAlbumArt by rememberPreference(CropAlbumArtKey, true)
-    var loadFailed by remember(thumbnailUrl) { mutableStateOf(false) }
+    var retryAttempt by remember(thumbnailUrl) { mutableIntStateOf(0) }
+    var loadFailed by remember(thumbnailUrl, retryAttempt) { mutableStateOf(false) }
     val showFallback = albumIndex == null && (thumbnailUrl.isNullOrBlank() || loadFailed)
     val embeddedArtwork = rememberEmbeddedAudioArtwork(
         audioUriString = fallbackAudioUri,
@@ -1382,9 +1394,18 @@ fun ItemThumbnail(
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(thumbnailUrl.resize(544, 544))
-                        .memoryCachePolicy(coil3.request.CachePolicy.ENABLED)
-                        .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
-                        .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
+                        .memoryCachePolicy(
+                            if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+                            else coil3.request.CachePolicy.DISABLED
+                        )
+                        .diskCachePolicy(
+                            if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+                            else coil3.request.CachePolicy.DISABLED
+                        )
+                        .networkCachePolicy(
+                            if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+                            else coil3.request.CachePolicy.DISABLED
+                        )
                         .build(),
                     contentDescription = null,
                     contentScale = if (cropAlbumArt) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit,
@@ -1409,6 +1430,13 @@ fun ItemThumbnail(
                     iconRes = R.drawable.music_note,
                 )
             }
+        }
+
+        if (albumIndex == null && loadFailed && !thumbnailUrl.isNullOrBlank()) {
+            ArtworkRetryButton(
+                onRetry = { retryAttempt++ },
+                modifier = Modifier.align(Alignment.Center)
+            )
         }
 
         if (albumIndex != null) {
@@ -1469,7 +1497,8 @@ fun LocalThumbnail(
     thumbnailRatio: Float = 1f
 ) {
     val cropAlbumArt by rememberPreference(CropAlbumArtKey, true)
-    var loadFailed by remember(thumbnailUrl) { mutableStateOf(false) }
+    var retryAttempt by remember(thumbnailUrl) { mutableIntStateOf(0) }
+    var loadFailed by remember(thumbnailUrl, retryAttempt) { mutableStateOf(false) }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -1482,9 +1511,18 @@ fun LocalThumbnail(
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(thumbnailUrl)
-                    .memoryCachePolicy(coil3.request.CachePolicy.ENABLED)
-                    .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
-                    .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
+                    .memoryCachePolicy(
+                        if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+                        else coil3.request.CachePolicy.DISABLED
+                    )
+                    .diskCachePolicy(
+                        if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+                        else coil3.request.CachePolicy.DISABLED
+                    )
+                    .networkCachePolicy(
+                        if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+                        else coil3.request.CachePolicy.DISABLED
+                    )
                     .build(),
                 contentDescription = null,
                 contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -1496,6 +1534,13 @@ fun LocalThumbnail(
             OfflineArtworkPlaceholder(
                 shape = shape,
                 iconRes = R.drawable.music_note,
+            )
+        }
+
+        if (loadFailed && !thumbnailUrl.isNullOrBlank()) {
+            ArtworkRetryButton(
+                onRetry = { retryAttempt++ },
+                modifier = Modifier.align(Alignment.Center)
             )
         }
 
@@ -1586,6 +1631,27 @@ fun PlaylistThumbnail(
     cacheKey: String? = null
 ) {
     val cropAlbumArt by rememberPreference(CropAlbumArtKey, true)
+    var retryAttempt by remember(thumbnails) { mutableIntStateOf(0) }
+    var failedThumbnailIndexes by remember(thumbnails, retryAttempt) {
+        mutableStateOf(emptySet<Int>())
+    }
+    val context = LocalContext.current
+
+    fun imageRequest(url: String?) = ImageRequest.Builder(context)
+        .data(url?.resize(544, 544))
+        .memoryCachePolicy(
+            if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+            else coil3.request.CachePolicy.DISABLED
+        )
+        .diskCachePolicy(
+            if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+            else coil3.request.CachePolicy.DISABLED
+        )
+        .networkCachePolicy(
+            if (retryAttempt == 0) coil3.request.CachePolicy.ENABLED
+            else coil3.request.CachePolicy.DISABLED
+        )
+        .build()
 
     when (thumbnails.size) {
         0 -> Box(
@@ -1598,22 +1664,33 @@ fun PlaylistThumbnail(
             placeHolder()
         }
 
-        1 -> AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(thumbnails[0].resize(544, 544))
-                .apply { }
-                .memoryCachePolicy(coil3.request.CachePolicy.ENABLED)
-                .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
-                .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
-                .build(),
-            contentDescription = null,
-            contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-            placeholder = painterResource(R.drawable.ic_launcher_nobg),
-            error = painterResource(R.drawable.ic_launcher_nobg),
+        1 -> Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(size)
                 .clip(shape)
-        )
+        ) {
+            AsyncImage(
+                model = imageRequest(thumbnails[0]),
+                contentDescription = null,
+                contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                placeholder = painterResource(R.drawable.ic_launcher_nobg),
+                error = painterResource(R.drawable.ic_launcher_nobg),
+                onSuccess = { failedThumbnailIndexes = failedThumbnailIndexes - 0 },
+                onError = {
+                    if (thumbnails[0].isNotBlank()) {
+                        failedThumbnailIndexes = failedThumbnailIndexes + 0
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (failedThumbnailIndexes.isNotEmpty()) {
+                ArtworkRetryButton(
+                    onRetry = { retryAttempt++ },
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        }
 
         else -> Box(
             modifier = Modifier
@@ -1627,23 +1704,48 @@ fun PlaylistThumbnail(
                 Alignment.BottomEnd
             ).fastForEachIndexed { index, alignment ->
                 AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(thumbnails.getOrNull(index)?.resize(544, 544))
-                        .apply { }
-                        .memoryCachePolicy(coil3.request.CachePolicy.ENABLED)
-                        .diskCachePolicy(coil3.request.CachePolicy.ENABLED)
-                        .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
-                        .build(),
+                    model = imageRequest(thumbnails.getOrNull(index)),
                     contentDescription = null,
                     contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                     placeholder = painterResource(R.drawable.ic_launcher_nobg),
                     error = painterResource(R.drawable.ic_launcher_nobg),
+                    onSuccess = { failedThumbnailIndexes = failedThumbnailIndexes - index },
+                    onError = {
+                        if (!thumbnails.getOrNull(index).isNullOrBlank()) {
+                            failedThumbnailIndexes = failedThumbnailIndexes + index
+                        }
+                    },
                     modifier = Modifier
                         .align(alignment)
                         .size(size / 2)
                 )
             }
+            if (failedThumbnailIndexes.isNotEmpty()) {
+                ArtworkRetryButton(
+                    onRetry = { retryAttempt++ },
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun BoxScope.ArtworkRetryButton(
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onRetry,
+        modifier = modifier
+            .size(48.dp)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), CircleShape)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.sync),
+            contentDescription = stringResource(R.string.retry),
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

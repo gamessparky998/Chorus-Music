@@ -30,6 +30,7 @@ fun LocalPlaylistMenu(
     onDownload: () -> Unit,
     onExport: () -> Unit,
     onQueue: () -> Unit,
+    onRefreshArtwork: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val isGuest = false
@@ -118,6 +119,25 @@ fun LocalPlaylistMenu(
                 }
             )
         )
+
+        if (songs.isNotEmpty()) {
+            add(
+                Material3MenuItemData(
+                    title = { Text(stringResource(R.string.refresh_artwork)) },
+                    description = { Text(stringResource(R.string.refresh_playlist_artwork_desc)) },
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.sync),
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        onRefreshArtwork()
+                        onDismiss()
+                    }
+                )
+            )
+        }
 
         if (isYouTubePlaylist || hasSyncUrl) {
             add(

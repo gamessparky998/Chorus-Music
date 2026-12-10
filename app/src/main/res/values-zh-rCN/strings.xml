@@ -384,14 +384,6 @@
     <string name="status_online">åœ¨çº¿</string>
     <string name="status_offline">ç¦»çº¿</string>
     <string name="status_checking">æ­£åœ¨æ£€æŸ¥...</string>
-    <string name="recognition_notification_channel_name">éŸ³ä¹è¯†åˆ«</string>
-    <string name="recognition_notification_channel_desc">é€šè¿‡å¿«æ·è®¾ç½®è¯†åˆ«æ­Œæ›²æ—¶æ˜¾ç¤ºé€šçŸ¥</string>
-    <string name="recognition_notification_listening">æ­£åœ¨è†å¬éŸ³ä¹...</string>
-    <string name="recognition_notification_processing">æ­£åœ¨è¯†åˆ«...</string>
-    <string name="recognition_notification_no_match">æœªæ‰¾åˆ°åŒ¹é…é¡¹</string>
-    <string name="recognition_notification_failed">è¯†åˆ«å¤±è´¥</string>
-    <string name="listen_on_chorus_music">åœ¨ Chorus Music ä¸­æ”¶å¬</string>
-    <string name="qs_tile_music_recognizer">è¯†åˆ«éŸ³ä¹</string>
     <string name="listenbrainz_scrobbling">ListenBrainz æ”¶å¬è®°å½•åŒæ­¥</string>
     <string name="listenbrainz_scrobbling_description">è‡ªåŠ¨å°†ä½ æ”¶å¬è¿‡çš„æ›²ç›®æäº¤åˆ° ListenBrainz</string>
     <string name="set_listenbrainz_token">è®¾ç½® ListenBrainz ä»¤ç‰Œ</string>

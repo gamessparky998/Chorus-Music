@@ -413,14 +413,6 @@
     <string name="status_online">Ar lÃ­ne</string>
     <string name="status_offline">As lÃ­ne</string>
     <string name="status_checking">Ã sheiceÃ¡il...</string>
-    <string name="recognition_notification_channel_name">Aithint ceoil</string>
-    <string name="recognition_notification_channel_desc">TaispeÃ¡nann fÃ³gra agus amhrÃ¡n Ã¡ aithint Ã³ na socruithe tapa</string>
-    <string name="recognition_notification_listening">Ag Ã©isteacht le ceol...</string>
-    <string name="recognition_notification_processing">Ã aithint...</string>
-    <string name="recognition_notification_no_match">NÃ­or aimsÃ­odh aon mheaitseÃ¡il</string>
-    <string name="recognition_notification_failed">Theip ar an aithint</string>
-    <string name="listen_on_chorus_music">Ã‰ist ar Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Aithin ceol</string>
     <string name="listenbrainz_scrobbling">ScrobÃ¡il ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Seol do rianta Ã©isteachta chuig ListenBrainz go huathoibrÃ­och</string>
     <string name="export_directory_unavailable">NÃ­ fÃ©idir rochtain a fhÃ¡il ar eolaire easpÃ³rtÃ¡la ar an nglÃ©as seo. Socraigh eolaire de lÃ¡imh le do thoil.</string>

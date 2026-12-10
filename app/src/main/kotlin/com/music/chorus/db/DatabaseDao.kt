@@ -759,9 +759,7 @@ interface DatabaseDao {
             ArtistSortType.SONG_COUNT -> artistsBySongCountAsc()
             ArtistSortType.PLAY_TIME -> artistsByPlayTimeAsc()
         }.map { artists ->
-            artists
-                .filter { it.artist.isYouTubeArtist || it.artist.isLocal }
-                .reversed(descending)
+            artists.reversed(descending)
         }
 
     fun artistsBookmarked(sortType: ArtistSortType, descending: Boolean) =
@@ -771,9 +769,7 @@ interface DatabaseDao {
             ArtistSortType.SONG_COUNT -> artistsBookmarkedBySongCountAsc()
             ArtistSortType.PLAY_TIME -> artistsBookmarkedByPlayTimeAsc()
         }.map { artists ->
-            artists
-                .filter { it.artist.isYouTubeArtist || it.artist.isLocal }
-                .reversed(descending)
+            artists.reversed(descending)
         }
 
     @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)

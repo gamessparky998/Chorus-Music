@@ -384,14 +384,6 @@
     <string name="status_online">Online</string>
     <string name="status_offline">Offline</string>
     <string name="status_checking">Wird prÃ¼eft...</string>
-    <string name="recognition_notification_channel_name">MÃ¼sigerchennig</string>
-    <string name="recognition_notification_channel_desc">Zeigt e Benachrichtigung, wÃ¤hrend Ã¼ber d SchnÃ¤llistellige es Lied erkannt wird</string>
-    <string name="recognition_notification_listening">Lose nach MÃ¼sig...</string>
-    <string name="recognition_notification_processing">Wird erkannt...</string>
-    <string name="recognition_notification_no_match">Kei Treffer gfunde</string>
-    <string name="recognition_notification_failed">Erchennig fÃ¤hlgschlage</string>
-    <string name="listen_on_chorus_music">Uf Chorus Music lose</string>
-    <string name="qs_tile_music_recognizer">MÃ¼sig erkenne</string>
     <string name="listenbrainz_scrobbling">ListenBrainz-Scrobbling</string>
     <string name="listenbrainz_scrobbling_description">Dini gloste Titel automatisch an ListenBrainz Ã¼bermittle</string>
     <string name="set_listenbrainz_token">ListenBrainz-Token feschtlege</string>

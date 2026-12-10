@@ -413,14 +413,6 @@
     <string name="status_online">Ã‡evrimiÃ§i</string>
     <string name="status_offline">Ã‡evrimdÄ±ÅŸÄ±</string>
     <string name="status_checking">Kontrol ediliyor...</string>
-    <string name="recognition_notification_channel_name">MÃ¼zik tanÄ±ma</string>
-    <string name="recognition_notification_channel_desc">HÄ±zlÄ± ayarlardan bir ÅŸarkÄ± tanÄ±mlanÄ±rken bildirim gÃ¶sterir</string>
-    <string name="recognition_notification_listening">MÃ¼zik dinleniyor...</string>
-    <string name="recognition_notification_processing">TanÄ±mlanÄ±yor...</string>
-    <string name="recognition_notification_no_match">EÅŸleÅŸme bulunamadÄ±</string>
-    <string name="recognition_notification_failed">TanÄ±ma baÅŸarÄ±sÄ±z oldu</string>
-    <string name="listen_on_chorus_music">Chorus Music\'te dinle</string>
-    <string name="qs_tile_music_recognizer">MÃ¼ziÄŸi tanÄ±</string>
     <string name="listenbrainz_scrobbling">ListenBrainz skroplama</string>
     <string name="listenbrainz_scrobbling_description">DinlediÄŸiniz parÃ§alarÄ± ListenBrainz\'e otomatik olarak gÃ¶nderin</string>
     <string name="set_listenbrainz_token">ListenBrainz Jetonunu Ayarla</string>

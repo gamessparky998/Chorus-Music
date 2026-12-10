@@ -88,6 +88,7 @@ fun VoiceSearchSheet(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val recognitionLanguage = Locale.getDefault().toLanguageTag()
 
     var listenState by remember { mutableStateOf(VoiceListenState.LISTENING) }
     var partialText by remember { mutableStateOf("") }
@@ -118,14 +119,14 @@ fun VoiceSearchSheet(
         SpeechRecognizer.isRecognitionAvailable(context)
     }
 
-    LaunchedEffect(recognizerAvailable) {
+    LaunchedEffect(recognizerAvailable, recognitionLanguage) {
         if (!recognizerAvailable) {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLanguage)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.voice_search_prompt))
             }
             val started = runCatching { fallbackLauncher.launch(intent) }.isSuccess
@@ -137,7 +138,7 @@ fun VoiceSearchSheet(
     }
 
     if (recognizerAvailable) {
-        DisposableEffect(retryToken) {
+        DisposableEffect(retryToken, recognitionLanguage) {
             listenState = VoiceListenState.LISTENING
             errorMessage = null
             partialText = ""
@@ -149,7 +150,7 @@ fun VoiceSearchSheet(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLanguage)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }

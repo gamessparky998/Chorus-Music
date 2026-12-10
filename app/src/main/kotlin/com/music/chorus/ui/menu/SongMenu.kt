@@ -93,6 +93,7 @@ import pushkar.chorus.music.ui.component.SongListItem
 import pushkar.chorus.music.ui.component.TextFieldDialog
 import pushkar.chorus.music.utils.listItemShape
 import pushkar.chorus.music.ui.utils.ShowMediaInfo
+import pushkar.chorus.music.ui.utils.prefetchArtwork
 import pushkar.chorus.music.utils.rememberPreference
 import pushkar.chorus.music.viewmodels.CachePlaylistViewModel
 import kotlinx.coroutines.Dispatchers
@@ -850,6 +851,7 @@ fun SongMenu(
                             },
                             onClick = {
                                 refetchIconDegree -= 360
+                                prefetchArtwork(context, listOf(song.thumbnailUrl), forceRefresh = true)
                                 cacheViewModel.removeSongFromCache(song.id)
                                 androidx.media3.exoplayer.offline.DownloadService.sendRemoveDownload(
                                     context,
@@ -870,6 +872,7 @@ fun SongMenu(
                                     YouTube.queue(listOf(song.id)).onSuccess {
                                         val newSong = it.firstOrNull()
                                         if (newSong != null) {
+                                            prefetchArtwork(context, listOf(newSong.thumbnail), forceRefresh = true)
                                             database.transaction {
                                                 update(song, newSong.toMediaMetadata())
                                             }

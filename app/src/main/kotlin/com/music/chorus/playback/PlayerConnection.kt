@@ -14,6 +14,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pushkar.chorus.music.db.MusicDatabase
@@ -28,10 +29,8 @@ import pushkar.chorus.music.models.toMediaMetadata
 import pushkar.chorus.music.playback.MusicService.MusicBinder
 import pushkar.chorus.music.playback.queues.Queue
 import pushkar.chorus.music.ui.player.MusicVideoEngine
-import pushkar.chorus.music.utils.YTPlayerUtils
 import pushkar.chorus.music.utils.isLocalMediaId
 import pushkar.chorus.music.utils.reportException
-import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_OMV
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -51,6 +50,7 @@ import pushkar.chorus.music.models.SponsorBlockSegment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 
 class PlayerConnection(
     val context: Context,
@@ -61,7 +61,14 @@ class PlayerConnection(
     private companion object {
         private const val TAG = "PlayerConnection"
         private const val PLAYER_INIT_TIMEOUT_MS = 5000L
+        private const val VIDEO_STREAM_CHECK_TIMEOUT_MS = 5_000L
+        private const val VIDEO_COUNTERPART_LOOKUP_TIMEOUT_MS = 3_000L
+        private const val VIDEO_SEARCH_TIMEOUT_MS = 4_000L
+        private const val VIDEO_SWITCH_LOOKUP_TIMEOUT_MS = 12_000L
+        private const val MAX_VIDEO_COUNTERPART_CANDIDATES = 3
     }
+
+    private data class VideoLookupResult(val videoMetadata: MediaMetadata?)
 
     val service = binder.service
     private val playerReadinessFlow = service.isPlayerReady
@@ -647,6 +654,83 @@ class PlayerConnection(
         }
     }
 
+    private suspend fun hasPlayableVideoStream(videoId: String): Boolean {
+        return try {
+            withTimeoutOrNull(VIDEO_STREAM_CHECK_TIMEOUT_MS) {
+                MusicVideoEngine.prewarmVideoStream(videoId)
+            } ?: false
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "Video stream probe failed")
+            false
+        }
+    }
+
+    private suspend fun resolvePlayableVideoCounterpart(
+        source: MediaMetadata,
+    ): MediaMetadata? {
+        val counterpartResult = withTimeoutOrNull(VIDEO_COUNTERPART_LOOKUP_TIMEOUT_MS) {
+            YouTube.resolveCounterpart(source.id, wantAudio = false)
+        }
+        val counterpart = counterpartResult?.getOrNull()
+        if (counterpartResult == null) {
+            Timber.tag(TAG).w("Video counterpart lookup timed out")
+        } else {
+            counterpartResult.exceptionOrNull()?.let {
+                Timber.tag(TAG).w(it, "Video counterpart lookup failed")
+            }
+        }
+
+        if (
+            counterpart != null &&
+            counterpart.id != source.id &&
+            MusicVideoMatcher.isAcceptableCounterpart(counterpart, source)
+        ) {
+            return counterpart.toMediaMetadata()
+        }
+
+        val queries = MusicVideoMatcher.buildSearchQueries(source)
+        for (query in queries) {
+            val searchResult = withTimeoutOrNull(VIDEO_SEARCH_TIMEOUT_MS) {
+                YouTube.search(query, YouTube.SearchFilter.FILTER_VIDEO)
+            }
+            if (searchResult == null) {
+                Timber.tag(TAG).w("Music video search timed out for query: $query")
+                continue
+            }
+            val items = searchResult.getOrNull()?.items.orEmpty()
+            val bestCandidate = items
+                .filterIsInstance<SongItem>()
+                .filter { it.id != source.id && it.id != counterpart?.id }
+                .map { it to MusicVideoMatcher.scoreCandidate(it, source) }
+                .filter { (_, score) -> score >= MusicVideoMatcher.MIN_ACCEPT_SCORE }
+                .maxByOrNull { (_, score) -> score }
+                ?.first
+
+            if (bestCandidate != null) {
+                return bestCandidate.toMediaMetadata()
+            }
+        }
+
+        // Fallback: check general searchSummary (Top Result / Videos shelf)
+        val primaryQuery = queries.firstOrNull() ?: return null
+        val summaryResult = withTimeoutOrNull(VIDEO_SEARCH_TIMEOUT_MS) {
+            YouTube.searchSummary(primaryQuery)
+        }
+        val summaryCandidate = summaryResult?.getOrNull()?.summaries
+            .orEmpty()
+            .flatMap { it.items }
+            .filterIsInstance<SongItem>()
+            .filter { it.id != source.id && it.id != counterpart?.id }
+            .map { it to MusicVideoMatcher.scoreCandidate(it, source) }
+            .filter { (_, score) -> score >= MusicVideoMatcher.MIN_ACCEPT_SCORE }
+            .maxByOrNull { (_, score) -> score }
+            ?.first
+
+        return summaryCandidate?.toMediaMetadata()
+    }
+
     fun switchToVideo() {
         val currentMeta = mediaMetadata.value ?: return
         val currentId = currentMeta.id
@@ -664,68 +748,36 @@ class PlayerConnection(
         scope.launch {
             try {
                 val cachedVideo = videoCounterparts[currentId]
-                if (cachedVideo == null) {
-                    val hasDirectVideo = withContext(Dispatchers.IO) {
-                        YTPlayerUtils.resolveVideoStream(currentId) != null
-                    }
-                    if (player.currentMediaItem?.mediaId != currentId) return@launch
-                    if (hasDirectVideo) {
-                        MusicVideoEngine.allowVideo(currentId)
-                        return@launch
-                    }
-                }
-
-                val videoMeta = cachedVideo ?: withContext(Dispatchers.IO) {
-                    val counterpartItem = YouTube.resolveCounterpart(currentId, wantAudio = false)
-                        .getOrNull()
-                        ?.takeIf {
-                            it.id != currentId && MusicVideoMatcher.isAcceptableCounterpart(it, currentMeta)
-                        }
-
-                    if (counterpartItem != null && counterpartItem.musicVideoType == MUSIC_VIDEO_TYPE_OMV) {
-                        return@withContext counterpartItem.toMediaMetadata()
-                    }
-
-                    val query = MusicVideoMatcher.buildSearchQuery(currentMeta)
-                    if (query.isNotBlank()) {
-                        val results = YouTube.search(query, YouTube.SearchFilter.FILTER_VIDEO)
-                            .getOrNull()
-                            ?.items
-                            ?.filterIsInstance<SongItem>()
-                            .orEmpty()
-                        val ranked = results
-                            .filter { it.id != currentId }
-                            .map { it to MusicVideoMatcher.scoreCandidate(it, currentMeta) }
-                            .filter { (_, score) -> score >= MusicVideoMatcher.MIN_ACCEPT_SCORE }
-                            .sortedByDescending { (_, score) -> score }
-                            .take(3)
-                        for ((candidate, _) in ranked) {
-                            if (YTPlayerUtils.resolveVideoStream(candidate.id) != null) {
-                                return@withContext candidate.toMediaMetadata()
+                val lookupResult = if (cachedVideo != null) {
+                    VideoLookupResult(cachedVideo)
+                } else {
+                    withTimeoutOrNull(VIDEO_SWITCH_LOOKUP_TIMEOUT_MS) {
+                        VideoLookupResult(
+                            withContext(Dispatchers.IO) {
+                                resolvePlayableVideoCounterpart(currentMeta)
                             }
-                        }
-                    }
-
-                    if (counterpartItem != null && YTPlayerUtils.resolveVideoStream(counterpartItem.id) != null) {
-                        counterpartItem.toMediaMetadata()
-                    } else {
-                        null
+                        )
                     }
                 }
+                if (lookupResult == null) {
+                    Timber.tag(TAG).w("Music video lookup exceeded its time limit")
+                    return@launch
+                }
+                val videoMeta = lookupResult.videoMetadata
 
                 if (player.currentMediaItem?.mediaId != currentId) return@launch
 
                 if (videoMeta != null && videoMeta.id != currentId) {
-                    // Pre-warm both the video's audio stream and video stream while current audio keeps playing
-                    val streamOffsetMs = withContext(Dispatchers.IO) {
-                        val audioWarm = async { service.prewarmAudioStream(videoMeta.id) }
-                        val videoWarm = async { MusicVideoEngine.prewarmVideoStream(videoMeta.id) }
-                        val offsetAsync = async {
-                            computeStreamOffsetMs(audioMeta = currentMeta, videoMeta = videoMeta, toVideo = true)
-                        }
-                        audioWarm.await()
-                        videoWarm.await()
-                        offsetAsync.await()
+                    // Pre-warm audio and kick off video stream prewarm concurrently
+                    val offsetMs = withContext(Dispatchers.IO) {
+                        val videoWarm = async { runCatching { MusicVideoEngine.prewarmVideoStream(videoMeta.id) } }
+                        service.prewarmAudioStream(videoMeta.id)
+                        videoWarm.start()
+                        computeStreamOffsetMs(
+                            audioMeta = currentMeta,
+                            videoMeta = videoMeta,
+                            toVideo = true,
+                        )
                     }
                     if (player.currentMediaItem?.mediaId != currentId) return@launch
                     audioCounterparts[videoMeta.id] = currentMeta
@@ -734,12 +786,22 @@ class PlayerConnection(
                         expectedCurrentId = currentId,
                         targetMeta = videoMeta,
                         enableVideo = true,
-                        offsetMs = streamOffsetMs,
+                        offsetMs = offsetMs,
                     )
                     return@launch
                 }
 
-                Toast.makeText(context, "No video version available", Toast.LENGTH_SHORT).show()
+                // Fallback: if no distinct counterpart was found, check if the current track itself has video
+                val hasDirectVideo = withContext(Dispatchers.IO) {
+                    hasPlayableVideoStream(currentId)
+                }
+                if (player.currentMediaItem?.mediaId != currentId) return@launch
+                if (hasDirectVideo) {
+                    MusicVideoEngine.allowVideo(currentId)
+                    return@launch
+                }
+
+                Timber.tag(TAG).d("No video version available for $currentId")
             } finally {
                 switchingVideoMode = false
                 _isSwitchingVideo.value = false

@@ -394,14 +394,6 @@
     <string name="status_online">ElÃ©rhetÅ‘</string>
     <string name="status_offline">Nem Ã©rhetÅ‘ el</string>
     <string name="status_checking">EllenÅ‘rzÃ©s...</string>
-    <string name="recognition_notification_channel_name">ZenefelismerÃ©s</string>
-    <string name="recognition_notification_channel_desc">Ã‰rtesÃ­tÃ©st jelenÃ­t meg, amÃ­g a gyorsbeÃ¡llÃ­tÃ¡sokbÃ³l indÃ­tott dalazonosÃ­tÃ¡s folyamatban van</string>
-    <string name="recognition_notification_listening">Zene figyelÃ©se...</string>
-    <string name="recognition_notification_processing">AzonosÃ­tÃ¡s...</string>
-    <string name="recognition_notification_no_match">Nincs talÃ¡lat</string>
-    <string name="recognition_notification_failed">A felismerÃ©s sikertelen</string>
-    <string name="listen_on_chorus_music">MeghallgatÃ¡s az Chorus Musicban</string>
-    <string name="qs_tile_music_recognizer">Zene felismerÃ©se</string>
     <string name="listenbrainz_scrobbling">ListenBrainz-scrobbling</string>
     <string name="listenbrainz_scrobbling_description">A meghallgatott szÃ¡mok automatikus elkÃ¼ldÃ©se a ListenBrainznek</string>
     <string name="set_listenbrainz_token">ListenBrainz-token beÃ¡llÃ­tÃ¡sa</string>

@@ -105,8 +105,6 @@ import pushkar.chorus.music.constants.DefaultPlayerThemeKey
 import pushkar.chorus.music.constants.PlayerArtworkStyle
 import pushkar.chorus.music.constants.PlayerArtworkStyleKey
 import pushkar.chorus.music.constants.PlayerBackgroundStyle
-import pushkar.chorus.music.constants.PlayerStyle
-import pushkar.chorus.music.constants.PlayerStyleKey
 import pushkar.chorus.music.constants.ReduceDynamicBlurKey
 import pushkar.chorus.music.constants.SliderStyle
 import pushkar.chorus.music.constants.SliderStyleKey
@@ -203,15 +201,9 @@ fun LockscreenPlayer(
 
     // User preferences from Lock Screen & AOD settings
     val cropAlbumArt by rememberPreference(CropAlbumArtKey, true)
-    val mainPlayerStyle by rememberEnumPreference(PlayerStyleKey, defaultValue = PlayerStyle.DEFAULT)
     val rawArtworkStyle by rememberEnumPreference(PlayerArtworkStyleKey, defaultValue = PlayerArtworkStyle.CARD)
     val thumbnailCornerRadius by rememberPreference(ThumbnailCornerRadiusKey, defaultValue = 16f)
     val vinylTonearm by rememberPreference(VinylTonearmKey, defaultValue = true)
-    val effectiveArtworkStyle = if (mainPlayerStyle == PlayerStyle.DEFAULT && rawArtworkStyle != PlayerArtworkStyle.VINYL_SLEEVE) {
-        PlayerArtworkStyle.CARD
-    } else {
-        rawArtworkStyle
-    }
     val rawPlayerStyle by rememberEnumPreference(
         LockscreenPlayerStyleKey,
         defaultValue = LockscreenPlayerStyle.ONE_UI
@@ -670,7 +662,7 @@ fun LockscreenPlayer(
                         val stretchedArtSize = minOf(maxWidth - 20.dp, maxHeight - 8.dp).coerceIn(160.dp, 340.dp)
                         LockscreenStyledArtwork(
                             artworkUrl = mediaMetadata?.thumbnailUrl,
-                            artworkStyle = effectiveArtworkStyle,
+                            artworkStyle = rawArtworkStyle,
                             cornerRadiusDp = thumbnailCornerRadius,
                             vinylTonearm = vinylTonearm,
                             cropAlbumArt = cropAlbumArt,

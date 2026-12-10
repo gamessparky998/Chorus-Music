@@ -407,14 +407,6 @@
     <string name="status_online">Online</string>
     <string name="status_offline">Offline</string>
     <string name="status_checking">Sinusuri...</string>
-    <string name="recognition_notification_channel_name">Pagkilala sa musika</string>
-    <string name="recognition_notification_channel_desc">Nagpapakita ng notification habang kinikilala ang isang kanta mula sa mga quick setting</string>
-    <string name="recognition_notification_listening">Nakikinig para sa musika...</string>
-    <string name="recognition_notification_processing">Kinikilala...</string>
-    <string name="recognition_notification_no_match">Walang nakitang katugma</string>
-    <string name="recognition_notification_failed">Nabigo ang pagkilala</string>
-    <string name="listen_on_chorus_music">Pakinggan sa Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Kilalanin ang musika</string>
     <string name="listenbrainz_scrobbling">Pag-scrobble sa ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Awtomatikong isumite sa ListenBrainz ang mga track na pinakinggan mo</string>
     <string name="set_listenbrainz_token">Itakda ang ListenBrainz Token</string>

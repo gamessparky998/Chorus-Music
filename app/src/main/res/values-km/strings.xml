@@ -375,14 +375,6 @@
     <string name="status_online">áž¢áž“áž¡áž¶áž‰</string>
     <string name="status_offline">áž€áŸ’ážšáŸ…áž”ážŽáŸ’ážáž¶áž‰</string>
     <string name="status_checking">áž€áŸ†áž–áž»áž„áž–áž·áž“áž·ážáŸ’áž™...</string>
-    <string name="recognition_notification_channel_name">áž€áž¶ážšážŸáž˜áŸ’áž‚áž¶áž›áŸ‹ážáž“áŸ’ážáŸ’ážšáž¸</string>
-    <string name="recognition_notification_channel_desc">áž”áž„áŸ’áž áž¶áž‰áž€áž¶ážšáž‡áž¼áž“ážŠáŸ†ážŽáž¹áž„áž–áŸáž›áž€áŸ†áž–áž»áž„ážŸáž˜áŸ’áž‚áž¶áž›áŸ‹áž”áž‘áž…áž˜áŸ’ážšáŸ€áž„áž–áž¸áž€áž¶ážšáž€áŸ†ážŽážáŸ‹ážšáž áŸážŸ</string>
-    <string name="recognition_notification_listening">áž€áŸ†áž–áž»áž„ážŸáŸ’ážáž¶áž”áŸ‹ážšáž€ážáž“áŸ’ážáŸ’ážšáž¸...</string>
-    <string name="recognition_notification_processing">áž€áŸ†áž–áž»áž„ážŸáž˜áŸ’áž‚áž¶áž›áŸ‹...</string>
-    <string name="recognition_notification_no_match">ážšáž€áž˜áž·áž“ážƒáž¾áž‰áž”áž‘ážŠáŸ‚áž›ážáŸ’ážšáž¼ážœáž‚áŸ’áž“áž¶</string>
-    <string name="recognition_notification_failed">áž€áž¶ážšážŸáž˜áŸ’áž‚áž¶áž›áŸ‹áž”áž¶áž“áž”ážšáž¶áž‡áŸáž™</string>
-    <string name="listen_on_chorus_music">ážŸáŸ’ážáž¶áž”áŸ‹áž›áž¾ Chorus Music</string>
-    <string name="qs_tile_music_recognizer">ážŸáž˜áŸ’áž‚áž¶áž›áŸ‹ážáž“áŸ’ážáŸ’ážšáž¸</string>
     <string name="listenbrainz_scrobbling">áž€áž¶ážšáž€ážáŸ‹ážáŸ’ážšáž¶áž€áž¶ážšážŸáŸ’ážáž¶áž”áŸ‹áž‘áŸ… ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">áž”áž‰áŸ’áž‡áž¼áž“áž”áž‘ážŠáŸ‚áž›áž¢áŸ’áž“áž€áž”áž¶áž“ážŸáŸ’ážáž¶áž”áŸ‹áž‘áŸ… ListenBrainz ážŠáŸ„áž™ážŸáŸ’ážœáŸáž™áž”áŸ’ážšážœážáŸ’ážáž·</string>
     <string name="set_listenbrainz_token">áž€áŸ†ážŽážáŸ‹ážáž¼ážáž¹áž“ ListenBrainz</string>

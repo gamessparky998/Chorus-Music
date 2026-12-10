@@ -404,14 +404,6 @@
     <string name="status_online">En lÃ­nia</string>
     <string name="status_offline">Fora de lÃ­nia</string>
     <string name="status_checking">S\'estÃ  comprovant...</string>
-    <string name="recognition_notification_channel_name">Reconeixement de mÃºsica</string>
-    <string name="recognition_notification_channel_desc">Mostra una notificaciÃ³ mentre s\'identifica una canÃ§Ã³ des de la configuraciÃ³ rÃ pida</string>
-    <string name="recognition_notification_listening">S\'estÃ  escoltant la mÃºsica...</string>
-    <string name="recognition_notification_processing">S\'estÃ  identificant...</string>
-    <string name="recognition_notification_no_match">No s\'ha trobat cap coincidÃ¨ncia</string>
-    <string name="recognition_notification_failed">Ha fallat el reconeixement</string>
-    <string name="listen_on_chorus_music">Escolta-ho a Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Reconeix mÃºsica</string>
     <string name="listenbrainz_scrobbling">Scrobbling de ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Envia automÃ ticament a ListenBrainz les peces que heu escoltat</string>
     <string name="set_listenbrainz_token">Defineix el testimoni de ListenBrainz</string>

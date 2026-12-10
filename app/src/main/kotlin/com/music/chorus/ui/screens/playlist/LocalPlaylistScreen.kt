@@ -1,6 +1,7 @@
 package pushkar.chorus.music.ui.screens.playlist
 
 import pushkar.chorus.music.ui.utils.resize
+import pushkar.chorus.music.ui.utils.refreshPlaylistSongsMetadataAndArtwork
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -1484,6 +1485,16 @@ fun LocalPlaylistHeader(
                                 playerConnection.addToQueue(
                                     items = songs.map { it.song.toMediaItem() }
                                 )
+                            },
+                            onRefreshArtwork = {
+                                scope.launch(Dispatchers.IO) {
+                                    refreshPlaylistSongsMetadataAndArtwork(
+                                        context = context,
+                                        database = database,
+                                        playlistThumbnails = playlist.thumbnails,
+                                        songs = songs.map { it.song },
+                                    )
+                                }
                             },
                             onDismiss = { menuState.dismiss() }
                         )

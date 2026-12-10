@@ -404,14 +404,6 @@
     <string name="status_online">×ž×§×•×•×Ÿ</string>
     <string name="status_offline">×œ× ×ž×§×•×•×Ÿ</string>
     <string name="status_checking">×ž×ª×‘×¦×¢×ª ×‘×“×™×§×”...</string>
-    <string name="recognition_notification_channel_name">×–×™×”×•×™ ×ž×•×–×™×§×”</string>
-    <string name="recognition_notification_channel_desc">×”×¦×’×ª ×”×ª×¨××” ×‘×ž×”×œ×š ×–×™×”×•×™ ×©×™×¨ ×ž×”×”×’×“×¨×•×ª ×”×ž×”×™×¨×•×ª</string>
-    <string name="recognition_notification_listening">×ž××–×™×Ÿ ×œ×ž×•×–×™×§×”...</string>
-    <string name="recognition_notification_processing">×ž×ª×‘×¦×¢ ×–×™×”×•×™...</string>
-    <string name="recognition_notification_no_match">×œ× × ×ž×¦××” ×”×ª××ž×”</string>
-    <string name="recognition_notification_failed">×”×–×™×”×•×™ × ×›×©×œ</string>
-    <string name="listen_on_chorus_music">×”××–× ×” ×‘-Chorus Music</string>
-    <string name="qs_tile_music_recognizer">×–×™×”×•×™ ×ž×•×–×™×§×”</string>
     <string name="listenbrainz_scrobbling">×¡×§×¨×•×‘×œ×™× ×’ ×©×œ ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">×©×œ×™×—×” ××•×˜×•×ž×˜×™×ª ×©×œ ×”×¨×¦×•×¢×•×ª ×©×”××–× ×ª ×œ×”×Ÿ ××œ ListenBrainz</string>
     <string name="set_listenbrainz_token">×”×’×“×¨×ª ××¡×™×ž×•×Ÿ ListenBrainz</string>

@@ -381,14 +381,6 @@
     <string name="status_online">Trá»±c tuyáº¿n</string>
     <string name="status_offline">Ngoáº¡i tuyáº¿n</string>
     <string name="status_checking">Äang kiá»ƒm tra...</string>
-    <string name="recognition_notification_channel_name">Nháº­n diá»‡n nháº¡c</string>
-    <string name="recognition_notification_channel_desc">Hiá»ƒn thá»‹ thÃ´ng bÃ¡o khi nháº­n diá»‡n bÃ i hÃ¡t tá»« pháº§n cÃ i Ä‘áº·t nhanh</string>
-    <string name="recognition_notification_listening">Äang nghe nháº¡c...</string>
-    <string name="recognition_notification_processing">Äang nháº­n diá»‡n...</string>
-    <string name="recognition_notification_no_match">KhÃ´ng tÃ¬m tháº¥y káº¿t quáº£ phÃ¹ há»£p</string>
-    <string name="recognition_notification_failed">Nháº­n diá»‡n tháº¥t báº¡i</string>
-    <string name="listen_on_chorus_music">Nghe trÃªn Chorus Music</string>
-    <string name="qs_tile_music_recognizer">Nháº­n diá»‡n nháº¡c</string>
     <string name="listenbrainz_scrobbling">Scrobble vá»›i ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Tá»± Ä‘á»™ng gá»­i cÃ¡c báº£n nháº¡c báº¡n Ä‘Ã£ nghe tá»›i ListenBrainz</string>
     <string name="set_listenbrainz_token">Äáº·t mÃ£ thÃ´ng bÃ¡o ListenBrainz</string>

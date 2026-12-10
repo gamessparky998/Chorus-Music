@@ -117,14 +117,14 @@ constructor(
             database.localSongs(),
             cachedSongsFlow,
             database.albums(AlbumSortType.CREATE_DATE, true),
-            database.artistsBookmarked(ArtistSortType.CREATE_DATE, true),
+            database.artists(ArtistSortType.CREATE_DATE, true),
             preferencesFlow,
-        ) { localSongs, cachedSongs, libraryAlbums, bookmarkedArtists, prefs ->
+        ) { localSongs, cachedSongs, libraryAlbums, libraryArtists, prefs ->
             BaseLibraryChunk2(
                 localSongs = localSongs,
                 cachedSongs = cachedSongs,
                 libraryAlbums = libraryAlbums,
-                bookmarkedArtists = bookmarkedArtists,
+                libraryArtists = libraryArtists,
                 prefs = prefs,
             )
         }
@@ -165,7 +165,7 @@ constructor(
         // Derive artists from library/playlist songs + bookmarked artists, strictly deduplicated.
         val derivedArtists = buildDerivedArtists(
             librarySongs = allLibrarySongs,
-            bookmarkedArtists = c2.bookmarkedArtists,
+            libraryArtists = c2.libraryArtists,
         )
 
         // Derive albums from library/playlist songs + library albums, strictly deduplicated.
@@ -377,7 +377,7 @@ constructor(
 
     private fun buildDerivedArtists(
         librarySongs: List<Song>,
-        bookmarkedArtists: List<Artist>,
+        libraryArtists: List<Artist>,
     ): List<Artist> {
         val songIdsByArtistKey = linkedMapOf<String, MutableSet<String>>()
         val entityByArtistKey = linkedMapOf<String, ArtistEntity>()
@@ -397,7 +397,7 @@ constructor(
                 }
         }
 
-        bookmarkedArtists
+        libraryArtists
             .filter { !it.artist.isLocal && !it.artist.id.startsWith("LOCAL_ARTIST_") }
             .forEach { artist ->
                 val key = artist.artist.name.trim().lowercase()
@@ -597,7 +597,7 @@ private data class BaseLibraryChunk2(
     val localSongs: List<Song>,
     val cachedSongs: List<Song>,
     val libraryAlbums: List<Album>,
-    val bookmarkedArtists: List<Artist>,
+    val libraryArtists: List<Artist>,
     val prefs: LibrarySearchPrefs,
 )
 

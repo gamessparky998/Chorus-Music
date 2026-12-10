@@ -68,6 +68,7 @@ import pushkar.chorus.music.ui.component.NewAction
 import pushkar.chorus.music.ui.component.NewActionGrid
 import pushkar.chorus.music.ui.component.PlaylistListItem
 import pushkar.chorus.music.ui.component.TextFieldDialog
+import pushkar.chorus.music.ui.utils.refreshPlaylistSongsMetadataAndArtwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -458,6 +459,31 @@ fun PlaylistMenu(
         item {
             Material3MenuGroup(
                 items = buildList {
+                    if (songs.isNotEmpty()) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.refresh_artwork)) },
+                                description = { Text(text = stringResource(R.string.refresh_playlist_artwork_desc)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.sync),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        refreshPlaylistSongsMetadataAndArtwork(
+                                            context = context,
+                                            database = database,
+                                            playlistThumbnails = playlist.thumbnails,
+                                            songs = songs,
+                                        )
+                                    }
+                                    onDismiss()
+                                }
+                            )
+                        )
+                    }
                     if (editable && autoPlaylist != true && !isGuest) {
                         add(
                             Material3MenuItemData(

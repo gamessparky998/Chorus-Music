@@ -597,6 +597,7 @@ fun Queue(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(8.dp))
+                            .clickable { state.collapseSoft() }
                     )
 
                     Spacer(Modifier.width(12.dp))
